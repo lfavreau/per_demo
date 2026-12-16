@@ -29,10 +29,12 @@ async function main() {
   console.log("Limpiando base de pruebas...");
   // Mismo orden de dependencias que prisma/seed.ts.
   await prisma.setting.deleteMany();
+  await prisma.authAccessLog.deleteMany();
+  await prisma.readAccessLog.deleteMany();
+  await prisma.entityVersionHistory.deleteMany();
+  await prisma.deletedRecordArchive.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.pushSubscription.deleteMany();
-  await prisma.calendarEventRef.deleteMany();
-  await prisma.driveFileRef.deleteMany();
   await prisma.alert.deleteMany();
   await prisma.feedback.deleteMany();
   await prisma.supervision.deleteMany();
@@ -45,9 +47,6 @@ async function main() {
   await prisma.caseStatusHistory.deleteMany();
   await prisma.caseStageHistory.deleteMany();
   await prisma.documentRecord.deleteMany();
-  await prisma.networkActivation.deleteMany();
-  await prisma.networkDevice.deleteMany();
-  await prisma.phase5Record.deleteMany();
   await prisma.reportSnapshot.deleteMany();
   await prisma.contactAttempt.deleteMany();
   await prisma.pACase.deleteMany();

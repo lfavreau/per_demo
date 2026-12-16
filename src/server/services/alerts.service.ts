@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { recordAudit } from "./audit.service";
 
 export async function checkAllAlertRules(isDemo: boolean) {
   let createdCount = 0;
@@ -261,18 +262,16 @@ export async function resolveAlert(alertId: string, note: string, actorId: strin
       },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: "USER",
-        action: "RESOLVE_ALERT",
-        entityType: "Alert",
-        entityId: alertId,
-        previousValue: alert.status,
-        newValue: "RESUELTA",
-        reason: note,
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: "USER",
+      action: "RESOLVE_ALERT",
+      entityType: "Alert",
+      entityId: alertId,
+      previousValue: alert.status,
+      newValue: "RESUELTA",
+      reason: note,
+      isDemo,
     });
 
     return updated;

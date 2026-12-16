@@ -86,17 +86,13 @@ Panel de control centralizado enfocado en la transparencia, auditoría y control
 
 #### 3. Catálogo de Instrumentos del PER (`/admin/instrumentos`)
 * **Función**: Catálogo oficial de herramientas y encuestas vigentes que guían el itinerario de acompañamiento personalizado.
-* **Componentes**: Muestra tarjetas agrupadas por fase (Fase 1 a 5) con contadores que diferencian si el instrumento es un formulario externo (`GOOGLE_FORM`) o un documento externo (`GOOGLE_DOC`); la app solo guarda y muestra el enlace.
+* **Componentes**: Muestra tarjetas agrupadas por fase (Fase 1 a 5) con contadores que diferencian si el instrumento es un formulario externo (`EXTERNAL_FORM`), un documento externo (`EXTERNAL_DOC`) o una tarea nativa (`MANUAL_TASK`); para los externos la app solo guarda y muestra el enlace.
 * **Estados y Progreso**: Clasifica los recursos en *Vigente*, *Borrador* o *Archivado*. Configura cuáles instrumentos son obligatorios, si bloquean el avance de fase del caso, o si requieren validación obligatoria por parte de la coordinación regional.
 * **Ubicación en el itinerario**: Para los instrumentos del itinerario secuencial, `InstrumentPlacementEditor` permite reasignar en caliente su etapa (`stageId`) y orden (`order`) dentro de ella — ese orden es el que determina qué actividad ve el PER como paso actual.
 
 #### 4. Auditoría Inmutable de Eventos (`/admin/auditoria`)
 * **Función**: Registro cronológico e inalterable de cada mutación de datos clave en la plataforma (creación de casos, asignación de duplas, egresos, retiros forzados, y configuraciones).
 * **Auditoría**: Registra el ID de usuario, rol, fecha, acción, dirección IP y los valores previos/nuevos en formato JSON para evidenciar el control técnico ante los auditores de SENDA.
-
-#### 5. Catálogo Nacional de Redes (`/admin/redes`)
-* **Función**: vista de solo lectura, consolidada a nivel país, del catálogo de dispositivos territoriales que cada coordinación regional carga desde `/coordinacion/redes`. Sirve como referencia para reportes SENDA y dirección — el alta sigue gestionándose desde cada región, no desde aquí.
-* **Componentes**: tabla con filtro por región y conteo de activaciones por dispositivo (`_count.activations`).
 
 ---
 
@@ -113,7 +109,7 @@ Panel de control enfocado en el monitoreo diario de casos, validación metodoló
 
 #### 1. Registro de Ingresos y Preselección de Candidatas (`/coordinacion/candidatas`)
 * **Función**: Registrar personas derivadas (`PACandidate`, con nombre o alias en `sourceCenter`), asignarles un PER y ver la lista **Personas acompañadas** (todas, con o sin PER; columnas: persona, PER, estado de ingreso, fecha, acciones). Cada fila tiene un modal **Editar** (`PersonaEditModal`, `updatePersonaAction`, y `deletePersonaAction` → `deletePersona()` para borrar con confirmación por código de caso) sin contraseña: nombre o alias, notas y estado de ingreso si aún no tiene PER; al editar el nombre se actualiza también el alias del caso. El **estado de ingreso** tiene solo dos valores —`SELECCIONADA` y `EN_ESPERA` (lista de espera)— y se cambia desde una lista desplegable por fila (`CandidateStatusSelect`, `updateCandidateStatusAction`), bloqueada una vez que la persona tiene PER (`convertedToCaseId`).
-* **Asignar PER — en un solo paso**: el formulario pide solo la persona (únicamente `SELECCIONADA` sin PER; la lista de espera no aparece) y el **PER** activo de la región (el desplegable indica cuántos casos activos lleva; no hay tope). No pide tipo de acompañamiento ni fundamentación: el caso se crea como `NUEVO` y toma como alias el nombre o alias de la persona. `assignPerAction` (componente `AssignPerForm`) no redirige: responde en el mismo formulario con estado de carga y aviso. `createCaseFromCandidate()` crea el caso directo en `matchStatus: "FORMALIZADO"` / `status: "VINCULACION"` y deja listo el primer paso del itinerario; no hay integración con Google. Ya no se exige Acta de Primer Encuentro para formalizar — la validez del match es responsabilidad de Dirección/Coordinación, no un archivo externo que la app deba verificar.
+* **Asignar PER — en un solo paso**: el formulario pide solo la persona (únicamente `SELECCIONADA` sin PER; la lista de espera no aparece) y el **PER** activo de la región (el desplegable indica cuántos casos activos lleva; no hay tope). No pide tipo de acompañamiento ni fundamentación: el caso se crea como `NUEVO` y toma como alias el nombre o alias de la persona. `assignPerAction` (componente `AssignPerForm`) no redirige: responde en el mismo formulario con estado de carga y aviso. `createCaseFromCandidate()` crea el caso directo en `matchStatus: "FORMALIZADO"` / `status: "VINCULACION"` y deja listo el primer paso del itinerario. Ya no se exige Acta de Primer Encuentro para formalizar — la validez del match es responsabilidad de Dirección/Coordinación, no un archivo externo que la app deba verificar.
 
 #### 2. Acompañamientos y validación del itinerario (`/coordinacion/casos`)
 * **Funcionamiento**: Ficha de caso con timeline metodológico (cambios de fase, registros de acompañamiento y eventos de tareas) más el componente `ItineraryValidationPanel`, que muestra el paso actual del itinerario que el PER envió y permite **"✅ Validar"**, **"❌ Devolver"** (con observación obligatoria) o **"Marcar como resuelto (no aplica)…"** (con motivo obligatorio — llama a `markStepNotApplicableAction`, deja el instrumento en `NO_APLICA`, que satisface el gate igual que `VALIDADA` sin forzar toda la etapa).
@@ -130,15 +126,7 @@ Panel de control enfocado en el monitoreo diario de casos, validación metodoló
   - **Umbrales de alerta**: 15 días sin supervisión → amarillo, 30 días → rojo. Constantes en `SUPERVISION_ALERT_DAYS` (`src/lib/program-config.ts`).
   - **Supervisión Técnica**: Formulario para registrar las reuniones semanales obligatorias de supervisión de dupla. Registra la reunión y notifica al PER.
 
-#### 4. Gestión de Redes e Integración Social (`/coordinacion/redes`)
-* **Función**: Catálogo de dispositivos y mapa de actores territoriales activos para derivaciones e integración de Fase 5. Alta y baja de dispositivos por región — el coordinador es quien descubre en terreno qué actor falta cargar, así que el alta se mantiene aquí (no en admin).
-* **Componentes**:
-  - **Dispositivos Territoriales**: Registro de instituciones y redes locales (Salud, Empleo, Educación, Habitabilidad, etc.) con sus personas de contacto, con formulario de alta (`registerNetworkDeviceAction`).
-  - **Activación de Red**: Bitácora de derivaciones que asocia un caso con un dispositivo de la red territorial, registrando el informe de vinculación social.
-  - **Actividades Grupales**: Registro de encuentros de equipos, Focus Groups regionales y Open Spaces de Fase 5.
-  - Existe además una vista nacional de solo lectura en `/admin/redes` (ver sección A.5), consolidada para reportes SENDA y dirección.
-
-#### 5. Bandeja de Validación (`/coordinacion/alertas`)
+#### 4. Bandeja de Validación (`/coordinacion/alertas`)
 * **Función**: bandeja única para "lo que el PER envió y espera revisión" — antes eran dos ítems de menú separados (`/coordinacion/sesiones` y la mitad de `/coordinacion/alertas`); ahora es un solo gesto.
 * **Componentes**:
   - **Registros de Acompañamiento Pendientes** (`SessionValidationQueue`): tarjetas de vista previa de `SessionLog` en estado `ENVIADA`; al hacer clic se abre un modal con el detalle completo (Fecha, Modalidad, Ámbito, Objetivo, Emoción, Descripción, Reflexión del PER) y las acciones de Aprobar/Devolver. Si una notificación trae `?highlightSessionId=`, el modal se abre solo al cargar la página.

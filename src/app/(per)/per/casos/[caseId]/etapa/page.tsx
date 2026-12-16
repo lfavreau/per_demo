@@ -11,6 +11,7 @@ import {
 } from "@/server/services/itinerary.service";
 import { getStepByActivityKey, RECOVERY_DOMAINS } from "@/lib/instrument-itinerary";
 import { mapStageToLabel, formatCaseLabel } from "@/lib/nomenclatures";
+import { recordReadAccess } from "@/server/services/audit.service";
 
 export const dynamic = "force-dynamic";
 import AppShell from "@/components/shell/AppShell";
@@ -57,6 +58,15 @@ export default async function PERCaseStagePage({
   if (!paCase || paCase.perId !== profile.id || paCase.isDemo !== isDemo) {
     redirect("/per");
   }
+
+  await recordReadAccess({
+    userId: user.id,
+    role: user.role,
+    resourceType: "CASE_DETAIL",
+    resourceId: paCase.id,
+    regionId: paCase.regionId,
+    isDemo,
+  });
 
   await ensureCurrentStageTasks(paCase.id, user.id, isDemo);
   // Las lecturas no dependen entre sí: van juntas para no sumar la espera de cada consulta.

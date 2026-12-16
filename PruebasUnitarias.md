@@ -15,8 +15,8 @@ La aplicación es Next.js App Router con Prisma. Casi toda la lógica crítica v
 
 | Nivel | Qué prueba | Aislamiento | Velocidad | Peso |
 |---|---|---|---|---|
-| **L1 — Unitarias puras** | Funciones sin efectos: catálogo del itinerario, nomenclaturas, extracción de IDs de Drive, firma de sesión | Ninguna dependencia externa | ~ms | 25% |
-| **L2 — Servicios contra SQLite** | Services y server actions contra una base SQLite real y desechable | BD propia por archivo de prueba; Google Workspace mockeado | ~decenas de ms | 60% |
+| **L1 — Unitarias puras** | Funciones sin efectos: catálogo del itinerario, nomenclaturas, firma de sesión | Ninguna dependencia externa | ~ms | 25% |
+| **L2 — Servicios contra SQLite** | Services y server actions contra una base SQLite real y desechable | BD propia por archivo de prueba | ~decenas de ms | 60% |
 | **L3 — Componentes** | Componentes cliente: tablero de itinerario, formularios, borradores offline | jsdom + Testing Library; server actions mockeadas | ~ms | 15% |
 
 **Por qué L2 pesa más**: las reglas que el video promete —«el siguiente paso no existe hasta validar el actual», «no se puede egresar sin la encuesta», «un coordinador no ve otra región»— son invariantes **transaccionales**. Mockear Prisma para probarlas sería probar el mock. Con SQLite en archivo temporal, cada prueba corre contra el esquema real en milisegundos.
@@ -125,7 +125,6 @@ const client = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: `file:
 // Sesión firmada determinista
 process.env.AUTH_SESSION_SECRET = "test-session-secret-at-least-32-chars-long";
 process.env.REAL_MODE_PASSWORD = "P455w0rd!";
-// Sin GOOGLE_APPS_SCRIPT_URL => workspace.ts usa su simulación local
 
 beforeEach(async () => { await resetDatabase(client); });
 afterAll(async () => { await client.$disconnect(); rmSync(dir, { recursive: true, force: true }); });
@@ -181,10 +180,10 @@ import type { PrismaClient } from "@prisma/client";
 
 // Orden inverso de dependencias, idéntico al de prisma/seed.ts
 const TABLES_IN_ORDER = [
-  "setting", "auditLog", "pushSubscription", "calendarEventRef", "driveFileRef",
+  "setting", "auditLog", "pushSubscription",
   "alert", "feedback", "supervision", "sessionLog", "iAPGoal", "iAPDomainMap",
   "iAPRecord", "taskEvent", "task", "caseStatusHistory", "caseStageHistory",
-  "documentRecord", "networkActivation", "networkDevice", "phase5Record",
+  "documentRecord",
   "reportSnapshot", "contactAttempt", "pACase", "pACandidate", "trainingRecord",
   "pERProfile", "instrument", "user",
 ] as const;
@@ -241,15 +240,7 @@ export function mockSession(user: Partial<SessionUser> | null) {
 
 Para probar `login()` / `getCurrentUser()` **de verdad** (grupo `AUTH`), en su lugar se mockea `next/headers` con un almacén de cookies en memoria.
 
-### 4.4 `tests/helpers/workspace.ts`
-
-`@/server/google/workspace` importa `server-only` y, sin `GOOGLE_APPS_SCRIPT_URL`, simula. Aun así conviene mockearlo explícitamente para poder **forzar fallos** y verificar los rollbacks:
-
-```ts
-export function mockWorkspace({ failOn }: { failOn?: "iap" | "acta" | "folder" } = {}) { }
-```
-
-### 4.5 Convención de nombres
+### 4.4 Convención de nombres
 
 ```
 describe("<módulo>", () => {
@@ -269,11 +260,10 @@ tests/
 │   ├── server.setup.ts
 │   └── dom.setup.ts
 ├── helpers/
-│   ├── db.ts · factories.ts · session.ts · workspace.ts
+│   ├── db.ts · factories.ts · session.ts
 ├── unit/                      # L1 — puras
 │   ├── instrument-itinerary.test.ts
 │   ├── nomenclatures.test.ts
-│   ├── google-resource.test.ts
 │   └── auth-session.test.ts
 ├── services/                  # L2 — services contra SQLite
 │   ├── itinerary.service.test.ts
@@ -335,13 +325,10 @@ Catálogo del itinerario ([src/lib/instrument-itinerary.ts](src/lib/instrument-i
 
 ---
 
-### 5.3 `tests/unit/google-resource.test.ts` + `auth-session.test.ts` — L1
+### 5.3 `tests/unit/auth-session.test.ts` — L1
 
 | ID | Caso | Aserción |
 |---|---|---|
-| `GRES-01` | Extrae el ID desde una URL `/file/d/<id>/view` | ID correcto |
-| `GRES-02` | Extrae el ID desde `?id=<id>` y desde un ID pelado | ID correcto |
-| `GRES-03` | Entrada basura | devuelve `null`/vacío, no lanza |
 | `AUTH-07` | La cookie de sesión va firmada con HMAC | `decodeSession` acepta el valor emitido por `encodeSession` |
 | `AUTH-08` | Firma manipulada se rechaza | alterar un byte del payload → `getCurrentUser()` devuelve `null` |
 | `AUTH-09` | `verifyRealModePassword` compara en tiempo constante y rechaza vacío/incorrecta | `false` para `""`, `undefined`, contraseña errónea; `true` para la correcta |
@@ -408,7 +395,7 @@ El archivo más importante de la batería. Escenas E09, E16–E20, E23, E25–E2
 | `TASK-05` | Validar Actividad 5 Final marca `exPostTaskId`; Actividad 4 marca `exAnteTaskId` | E10 | Alimenta los KPIs 2.1 y 2.2 |
 | `TASK-06` | Un PER no puede mover una tarea que no le pertenece | — | Actor PER ≠ `assignedToUserId` → lanza *«La tarea no está asignada al PER autenticado»* |
 | `TASK-07` | Un coordinador no puede operar tareas de otra región | E12 | Actor COORDINATOR con `regionId` distinto → lanza |
-| `TASK-08` | Instrumento nativo no exige archivo de Drive | E17 | `NATIVE_FORM` pasa a `ENVIADA` sin `googleFileId`; `EXTERNAL_LINK` en modo real sí lo exige |
+| `TASK-08` | Instrumento nativo no exige enlace externo | E17 | `NATIVE_FORM` pasa a `ENVIADA` sin `externalUrl`; `EXTERNAL_LINK` en modo real sí lo exige |
 | `TASK-09` | Aislamiento demo/real en tareas | — | `isDemo` cruzado → lanza |
 
 ---
@@ -425,8 +412,7 @@ El archivo más importante de la batería. Escenas E09, E16–E20, E23, E25–E2
 | `CASE-05` | El correlativo **ignora `isDemo`** al contar | E14 | Con casos demo existentes, el primer caso real no colisiona (regresión conocida: ver comentario en [cases.service.ts:29](src/server/services/cases.service.ts:29)) |
 | `CASE-06` | Crear el caso cambia la candidata a `SELECCIONADA` y la enlaza | E14 | `convertedToCaseId` apunta al caso; se registra `CREATE_CASE` en auditoría y se notifica al PER |
 | `CASE-07` | **Match en un solo paso**: no existen `PROPUESTO`/`VALIDADO` intermedios | E14 | `createCaseFromCandidate(...)` persiste directo con `matchStatus: "FORMALIZADO"`, `status: "VINCULACION"` — no hay una llamada separada de validación previa a la formalización |
-| `CASE-08` | Conformar la dupla aprovisiona Drive + IAP y pasa a Vinculación | E14 | Se crean las 4 subcarpetas, `IAPRecord` con `driveDocId`, `stage: VINCULACION` y la primera Task del itinerario, todo dentro de la misma llamada a `createCaseFromCandidate` |
-| `CASE-09` | **Nada a medias**: si falla la creación del IAP, no se persiste el caso | E14 | `mockWorkspace({ failOn: "iap" })` → se llama al rollback de carpeta (el IAP nunca llegó a crearse, no hay nada que revertir de ese lado); `provisionAndPersistCase` lanza **antes** de la transacción de Prisma, así que no queda ningún `PACase` creado. (Ya no exige Acta de Primer Encuentro — se quitó ese requisito de formalización.) |
+| `CASE-08` | Conformar la dupla crea el IAP y pasa a Vinculación | E14 | Se crean el `IAPRecord`, `stage: VINCULACION` y la primera Task del itinerario, todo dentro de la misma llamada a `createCaseFromCandidate` |
 | `CASE-16` | **Reasignar caso**: cambia el PER a cargo y libera el cupo del anterior | E14 | `reassignCase(caseId, newPerId, reason, ...)` → `paCase.perId` actualizado, `AuditLog` `REASSIGN_CASE` con el PER anterior/nuevo, notificación a ambos. Sin `reason` → lanza. Caso ya cerrado (`EGRESO`/`RETIRO_VOLUNTARIO`/`DESERCION`) → lanza |
 | `CASE-17` | Reasignar respeta el tope de 1 caso del PER de destino | E14 | `newPerId` con otro caso activo → lanza *«El PER de destino ya tiene un acompañamiento activo…»* |
 | `CASE-10` | Avanzar de etapa con instrumentos pendientes está bloqueado | E23 | `transitionCaseStatus(→ CONEXION)` sin gate satisfecho y sin forzar → lanza con la lista de faltantes en el mensaje |
@@ -530,12 +516,9 @@ Extraer el cálculo de KPIs de [`/admin/reportes/page.tsx`](src/app/(admin)/admi
 | `SUP-01` | Habilitar un PER actualiza estado, certificador y fecha | E29 | `certificationStatus: HABILITADO`, `certifiedByUserId`, `certifiedAt` |
 | `SUP-01b` | Solo ADMIN puede invocar `updatePerStatusAction` | E29 | Rol `COORDINATOR` → redirige con `?error=` (ya no autorizado) |
 | `SUP-02` | Suspender limpia `certifiedAt` | E29 | `certifiedAt: null` |
-| `SUP-03` | Registrar supervisión crea el evento de Calendar y notifica al PER | E30 | `calendarEventId` guardado + notificación + `AuditLog` `SCHEDULE_SUPERVISION` |
+| `SUP-03` | Registrar supervisión guarda el registro y notifica al PER | E30 | `Supervision` creada + notificación + `AuditLog` `SCHEDULE_SUPERVISION` |
 | `SUP-04` | **Rollback**: si falla la escritura en BD, se revierte el evento de Calendar | E30 | Se llama `rollbackSupervisionEvent` y no queda `Supervision` |
 | `SUP-05` | Fecha o duración inválida | E30 | Lanza antes de tocar Calendar |
-| `NET-01` | Registrar dispositivo territorial en la región del coordinador | E31 | `regionId` tomado de la sesión, no del formulario |
-| `NET-02` | Una activación de red no puede cruzar región ni modo | E31 | Caso de otra región o `isDemo` distinto → lanza |
-| `NET-03` | Registrar actividad de Fase 5 | E31 | Persistida con tipo, fecha, participantes y URL |
 | `CAND-01` | Crear candidata la deja en la región de la sesión y con el `isDemo` de la sesión | E13 | Sin fuga entre modos |
 | `CAND-02` | Cambiar el estado de una candidata desde la nómina | E13 | `updateCandidateStatusAction` acepta los 9 estados oficiales (`DERIVADA`…`DESCARTADA`); persiste y aparece reflejado en el embudo del resumen regional |
 | `CAND-03` | No se puede cambiar el estado de una candidata ya convertida a caso | E13 | `convertedToCaseId` no nulo → lanza *«Ya fue convertida a un acompañamiento…»* |
@@ -611,7 +594,6 @@ Extraer el cálculo de KPIs de [`/admin/reportes/page.tsx`](src/app/(admin)/admi
 | E28 | Deserción / 3 contactos | `CASE-15` |
 | E29 | Habilitación PER | `SUP-01`, `SUP-02`, `TASK-04` |
 | E30 | Supervisión | `SUP-03`…`SUP-05` |
-| E31 | Redes | `NET-01`…`NET-03` |
 | E32 | Alertas | `ALRT-01`…`ALRT-09`, `NOM-05` |
 | E33 | Offline | `OFFL-01`…`OFFL-03`, `SESS-07`, `UI-08`, `UI-09` |
 | E34 | PWA y push | `PUSH-01`, `PUSH-02` |

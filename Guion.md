@@ -69,7 +69,7 @@ Casos protagonistas del video:
 | **D** | PER en terreno — itinerario secuencial | E15–E20 | 6:30 |
 | **E** | Ciclo de validación coordinación ↔ PER | E21–E24 | 4:00 |
 | **F** | Cierre de caso: gates, egreso y abandono | E25–E28 | 3:30 |
-| **G** | Supervisión, redes y alertas | E29–E32 | 3:00 |
+| **G** | Supervisión y alertas | E29–E30, E32 | 3:00 |
 | **H** | Offline, PWA y cierre | E33–E35 | 2:00 |
 
 ---
@@ -82,7 +82,7 @@ Casos protagonistas del video:
 
 **Locución**:
 > «Esta es la Plataforma de Coordinación PER 2026-2027, desarrollada para el Pilotaje de Recuperación Basada en Pares de SENDA y AVANZA Inclusión. En los próximos minutos vamos a recorrer sus tres roles —Acompañante PER, Coordinación Regional y Administración Nacional— siguiendo el mismo camino que hace un acompañamiento real: desde el ingreso de una persona al programa hasta su egreso.
-> Una aclaración importante desde el inicio: esta aplicación **no reemplaza** los documentos oficiales del programa. Los formularios, actas e informes siguen viviendo en Google Workspace. Lo que hace la plataforma es ordenarlos, convertirlos en tareas con responsable y plazo, y dejar trazabilidad de cada acción.»
+> Una aclaración importante desde el inicio: esta aplicación **no reemplaza** los documentos oficiales del programa. Los formularios, actas e informes externos pueden vincularse mediante enlaces, mientras que la plataforma los ordena, los convierte en tareas con responsable y plazo, y deja trazabilidad de cada acción.»
 
 ---
 
@@ -186,7 +186,7 @@ Casos protagonistas del video:
 
 **Ruta**: `/admin/instrumentos`
 
-**Acciones**: recorrer las tarjetas agrupadas por Fase 1 a 5; señalar los contadores de tipo (`GOOGLE_DOC` / `GOOGLE_FORM`), los estados *Vigente / Borrador / Archivado* y las banderas *obligatorio*, *bloquea avance*, *requiere validación*.
+**Acciones**: recorrer las tarjetas agrupadas por Fase 1 a 5; señalar los tipos (`EXTERNAL_FORM` / `EXTERNAL_DOC` / `MANUAL_TASK`), los estados *Vigente / Borrador / Archivado* y las banderas *obligatorio*, *bloquea avance*, *requiere validación*.
 
 **Locución**:
 > «Este es el catálogo oficial de instrumentos: los dieciséis documentos, formularios y encuestas que estructuran el pilotaje, ordenados por fase. Cada uno declara si es obligatorio, si bloquea el avance de etapa del caso y si requiere validación de coordinación.»
@@ -276,12 +276,12 @@ Casos protagonistas del video:
 1. En *Registrar Dupla & Proponer Match*: seleccionar una persona **Admisible**.
 2. Abrir el selector de PER → señalar que **solo aparecen PER disponibles de la región** (habilitados y sin un acompañamiento activo — un PER lleva como máximo uno a la vez).
 3. Tipo: `Nuevo`. Fundamentación: *«Afinidad territorial y experiencia previa del acompañante en vinculación comunitaria»*.
-4. **Conformar Dupla** → un solo envío: la aplicación aprovisiona las carpetas de Drive del caso (Vinculación / Conexión / Finalización / Validados), crea el documento IAP y redirige a la ficha del caso ya `FORMALIZADO`, con el nuevo código correlativo resaltado.
+4. **Conformar Dupla** → un solo envío: la aplicación crea el caso ya `FORMALIZADO`, inicializa el registro del IAP y el primer paso del itinerario, y redirige a la ficha del caso con el nuevo código correlativo resaltado.
 5. En la ficha, mostrar la tarjeta **Reasignar Acompañante**: es la única operación de excepción disponible después de formalizar — cambia el PER a cargo, libera el cupo del anterior y notifica a ambos.
 
 **Locución**:
 > «Conformar una dupla es un acto técnico que queda fundamentado. Se elige a la persona, se elige al acompañante —y aquí la plataforma solo ofrece PER disponibles de la región: habilitados y sin otro acompañamiento activo, porque un PER lleva un caso a la vez— y se escribe **por qué** se eligió a esa dupla.
-> Eso va en el mismo formulario: no hay una propuesta que alguien tenga que volver a abrir y validar por separado, y no se le pide a coordinación que suba un acta externa — esa validez es su responsabilidad, no algo que la app deba verificar con un archivo. Al enviarlo, la plataforma crea en Google Drive toda la estructura de carpetas del caso y su documento IAP, y avisa al acompañante. Si algo falla a mitad de camino, no se escribe nada: no quedan casos a medio formalizar ni carpetas huérfanas. Y si más adelante hay que cambiar de acompañante, está la opción de reasignar, con motivo y notificación a ambos.»
+> Eso va en el mismo formulario: no hay una propuesta que alguien tenga que volver a abrir y validar por separado, y no se le pide a coordinación que suba un acta externa — esa validez es su responsabilidad, no algo que la app deba verificar con un archivo. Al enviarlo, la plataforma crea el caso con su IAP y su primer paso del itinerario, y avisa al acompañante. Y si más adelante hay que cambiar de acompañante, está la opción de reasignar, con motivo y notificación a ambos.»
 
 **🧪 Respaldo**: `CASE-03`, `CASE-04`, `CASE-05`, `CASE-06`, `CASE-07`
 
@@ -457,10 +457,10 @@ Casos protagonistas del video:
 
 **Cuenta**: `per.carla` · **Caso**: `PA-MET-004`
 
-**Acciones**: mostrar la etapa Finalización con *Actividad 5 (Final)* y *Actividad 6* en **Completados**, y el paso actual **Encuesta de satisfacción del proceso**, que en lugar de formulario nativo muestra un campo para **pegar el enlace** del formulario de Google. Pegar una URL y enviar.
+**Acciones**: mostrar la etapa Finalización con *Actividad 5 (Final)* y *Actividad 6* en **Completados**, y el paso actual **Encuesta de satisfacción del proceso**, que en lugar de formulario nativo muestra un campo para **pegar el enlace** del formulario externo. Pegar una URL y enviar.
 
 **Locución**:
-> «No todos los instrumentos son formularios nativos. Algunos —como la Encuesta de Satisfacción— viven en Google Forms, porque así lo define el convenio. Para esos, la plataforma pide el enlace del documento y lo incorpora al mismo flujo de validación. La aplicación no duplica el documento oficial: lo referencia y lo somete al mismo control.»
+> «No todos los instrumentos son formularios nativos. Algunos —como la Encuesta de Satisfacción— se responden en un formulario externo, porque así lo define el convenio. Para esos, la plataforma pide el enlace del documento y lo incorpora al mismo flujo de validación. La aplicación no duplica el documento oficial: lo referencia y lo somete al mismo control.»
 
 **🧪 Respaldo**: `ITIN-15`, `TASK-03`, `UI-07`
 
@@ -506,7 +506,7 @@ Casos protagonistas del video:
 
 ---
 
-# BLOQUE G — Supervisión, redes y alertas
+# BLOQUE G — Supervisión y alertas
 
 ## E29 · Dotación PER y habilitación (24:45 – 25:30)
 
@@ -523,25 +523,12 @@ Casos protagonistas del video:
 
 ## E30 · Registrar una supervisión (25:30 – 26:00)
 
-**Acciones**: completar el formulario (PER, fecha, modalidad Meet, duración 60 min, casos revisados, acuerdos) → **Registrar Supervisión**. Señalar que se genera el evento de Calendar con enlace de Meet y que el PER recibe la notificación. Ir a la ventana B → pestaña Avisos → aparece la supervisión.
+**Acciones**: completar el formulario (PER, fecha, modalidad, duración 60 min, casos revisados, acuerdos) → **Registrar Supervisión**. Mostrar que el registro queda guardado y que el PER recibe la notificación. Ir a la ventana B → pestaña Avisos → aparece la supervisión.
 
 **Locución**:
-> «Cada supervisión registrada agenda automáticamente la reunión en Google Calendar con su enlace de Meet y notifica al acompañante. El convenio exige al menos una hora semanal de supervisión por PER: este registro es la evidencia de ese cumplimiento. Y si la agenda falla, la plataforma revierte el evento para no dejar reuniones fantasma.»
+> «Cada supervisión registrada queda en el historial del programa y notifica al acompañante. El convenio exige al menos una hora semanal de supervisión por PER: este registro es la evidencia de ese cumplimiento.»
 
 **🧪 Respaldo**: `SUP-03`, `SUP-04`
-
----
-
-## E31 · Redes territoriales (26:00 – 26:30)
-
-**Ruta**: `/coordinacion/redes`
-
-**Acciones**: recorrer los tres bloques: *Dispositivos Territoriales* (registrar un CESFAM), *Activaciones de Red* (derivar un caso a un dispositivo) y *Actividades Fase 5* (focus group / reunión de equipo).
-
-**Locución**:
-> «La integración social no la hace sola una dupla: la hacen las redes del territorio. Acá se mantiene el catálogo de dispositivos —salud, empleo, educación, habitabilidad—, se registra cada derivación concreta de un caso a una institución, y se documentan las actividades grupales de la Fase 5. Ese registro de derivaciones es el que alimenta el indicador de gestión de redes del informe.»
-
-**🧪 Respaldo**: `NET-01`, `NET-02`, `NET-03`
 
 ---
 
@@ -606,7 +593,7 @@ Resolver una alerta escribiendo una nota, ahí mismo en el resumen regional.
 
 **Locución**:
 > «Repasemos lo que vimos. La plataforma toma el itinerario metodológico del programa PER y lo convierte en un camino que el sistema mismo hace cumplir: un paso a la vez, en el orden correcto, con validación de coordinación entre cada uno, con puertas de avance que exigen tener el trabajo completo, y con la posibilidad de saltárselas solo dejando constancia escrita.
-> Alrededor de ese camino: gestión de duplas, supervisión, redes territoriales, alertas automáticas, indicadores del convenio congelables como evidencia, y una bitácora de auditoría que registra absolutamente todo.
+> Alrededor de ese camino: gestión de duplas, supervisión, alertas automáticas, indicadores del convenio congelables como evidencia, y una bitácora de auditoría que registra absolutamente todo.
 > Y con dos principios sostenidos de punta a punta: **la identidad de las personas acompañadas nunca entra al sistema** —solo códigos y alias elegidos por ellas— y **cada acción queda trazada**.
 > El manual completo está disponible dentro de la plataforma. Gracias.»
 

@@ -4,6 +4,7 @@ import { assertStageAdvanceAllowed, ensureCurrentStageTasks } from "@/server/ser
 import type { CaseStage } from "@/lib/instrument-itinerary";
 import { REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
 import { normalizeCaseAlias } from "@/lib/nomenclatures";
+import { archiveDeletedRecord, recordAudit } from "./audit.service";
 
 // Helper to abbreviate Chilean regions
 function getRegionAbbreviation(region: string): string {
@@ -109,16 +110,14 @@ async function createCaseRecord(input: ProvisionCaseInput) {
       },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: input.actorId,
-        role: "COORDINATOR",
-        action: input.auditAction,
-        entityType: "PACase",
-        entityId: created.id,
-        newValue: JSON.stringify({ code: input.code, perId: input.perId }),
-        isDemo: input.isDemo,
-      },
+    await recordAudit(tx, {
+      userId: input.actorId,
+      role: "COORDINATOR",
+      action: input.auditAction,
+      entityType: "PACase",
+      entityId: created.id,
+      newValue: { code: input.code, perId: input.perId },
+      isDemo: input.isDemo,
     });
 
     await ensureCurrentStageTasks(created.id, input.actorId, input.isDemo, tx);
@@ -247,11 +246,85 @@ export async function deletePersona(
   const caseIds = cases.map((c) => c.id);
 
   return prisma.$transaction(async (tx) => {
-    const tasks = await tx.task.findMany({ where: { paCaseId: { in: caseIds } }, select: { id: true } });
+    const fullCases = caseIds.length
+      ? await tx.pACase.findMany({ where: { id: { in: caseIds } } })
+      : [];
+    const tasks = caseIds.length
+      ? await tx.task.findMany({ where: { paCaseId: { in: caseIds } } })
+      : [];
     const taskIds = tasks.map((t) => t.id);
-    const iaps = await tx.iAPRecord.findMany({ where: { paCaseId: { in: caseIds } }, select: { id: true } });
+    const iaps = caseIds.length
+      ? await tx.iAPRecord.findMany({ where: { paCaseId: { in: caseIds } } })
+      : [];
     const iapIds = iaps.map((i) => i.id);
-    const sessions = await tx.sessionLog.count({ where: { paCaseId: { in: caseIds } } });
+
+    const [
+      taskEvents,
+      feedbacks,
+      iapDomainMaps,
+      iapGoals,
+      sessionLogs,
+      alerts,
+      caseStatusHistory,
+      caseStageHistory,
+      contactAttempts,
+    ] = caseIds.length
+      ? await Promise.all([
+          taskIds.length ? tx.taskEvent.findMany({ where: { taskId: { in: taskIds } } }) : [],
+          tx.feedback.findMany({
+            where: { OR: [{ taskId: { in: taskIds } }, { entityId: { in: [...caseIds, ...taskIds] } }] },
+          }),
+          tx.iAPDomainMap.findMany({
+            where: { OR: [{ iapRecordId: { in: iapIds } }, { taskId: { in: taskIds } }] },
+          }),
+          tx.iAPGoal.findMany({
+            where: { OR: [{ iapRecordId: { in: iapIds } }, { taskId: { in: taskIds } }] },
+          }),
+          tx.sessionLog.findMany({ where: { paCaseId: { in: caseIds } } }),
+          tx.alert.findMany({
+            where: { OR: [{ paCaseId: { in: caseIds } }, { taskId: { in: taskIds } }] },
+          }),
+          tx.caseStatusHistory.findMany({ where: { paCaseId: { in: caseIds } } }),
+          tx.caseStageHistory.findMany({ where: { paCaseId: { in: caseIds } } }),
+          tx.contactAttempt.findMany({ where: { paCaseId: { in: caseIds } } }),
+        ])
+      : [[], [], [], [], [], [], [], [], []];
+
+    const sessions = sessionLogs.length;
+    const relatedCounts = {
+      cases: fullCases.length,
+      tasks: tasks.length,
+      sessions,
+      iaps: iaps.length,
+      alerts: alerts.length,
+      feedbacks: feedbacks.length,
+    };
+
+    const archive = await archiveDeletedRecord(tx, {
+      entityType: "PACandidate",
+      entityId: candidateId,
+      entityCode: cases.map((c) => c.code).join(", ") || null,
+      regionId: candidate.regionId,
+      deletedByUserId: actorId,
+      deletedByRole: actor.role,
+      relatedCounts,
+      snapshot: {
+        candidate,
+        cases: fullCases,
+        tasks,
+        taskEvents,
+        feedbacks,
+        iapRecords: iaps,
+        iapDomainMaps,
+        iapGoals,
+        sessionLogs,
+        alerts,
+        caseStatusHistory,
+        caseStageHistory,
+        contactAttempts,
+      },
+      isDemo,
+    });
 
     if (caseIds.length > 0) {
       await tx.taskEvent.deleteMany({ where: { taskId: { in: taskIds } } });
@@ -263,8 +336,6 @@ export async function deletePersona(
       await tx.sessionLog.deleteMany({ where: { paCaseId: { in: caseIds } } });
       await tx.alert.deleteMany({ where: { OR: [{ paCaseId: { in: caseIds } }, { taskId: { in: taskIds } }] } });
       await tx.documentRecord.deleteMany({ where: { caseId: { in: caseIds } } });
-      await tx.networkActivation.deleteMany({ where: { caseId: { in: caseIds } } });
-      await tx.calendarEventRef.deleteMany({ where: { paCaseId: { in: caseIds } } });
       await tx.task.deleteMany({ where: { paCaseId: { in: caseIds } } });
       await tx.iAPRecord.deleteMany({ where: { paCaseId: { in: caseIds } } });
       await tx.caseStatusHistory.deleteMany({ where: { paCaseId: { in: caseIds } } });
@@ -278,16 +349,25 @@ export async function deletePersona(
     }
     await tx.pACandidate.delete({ where: { id: candidateId } });
 
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: actor.role,
-        action: "DELETE_PERSONA",
-        entityType: "PACandidate",
-        entityId: candidateId,
-        newValue: JSON.stringify({ cases: cases.map((c) => c.code), tasks: taskIds.length, sessions }),
-        isDemo,
+    await recordAudit(tx, {
+      userId: actorId,
+      role: actor.role,
+      action: "DELETE_PERSONA",
+      entityType: "PACandidate",
+      entityId: candidateId,
+      previousValue: {
+        regionId: candidate.regionId,
+        status: candidate.status,
+        caseCodes: cases.map((c) => c.code),
+        counts: relatedCounts,
       },
+      newValue: {
+        archiveId: archive.id,
+        cases: cases.map((c) => c.code),
+        tasks: taskIds.length,
+        sessions,
+      },
+      isDemo,
     });
 
     return { deletedCases: caseIds.length, deletedTasks: taskIds.length, deletedSessions: sessions };
@@ -336,18 +416,16 @@ export async function reassignCase(
       data: { perId: newPerId, coordinatorId: newPer.coordinatorId || actorId },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: actor.role,
-        action: "REASSIGN_CASE",
-        entityType: "PACase",
-        entityId: caseId,
-        previousValue: `${previousPer.user.name} (${previousPer.id})`,
-        newValue: `${newPer.user.name} (${newPer.id})`,
-        reason,
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: actor.role,
+      action: "REASSIGN_CASE",
+      entityType: "PACase",
+      entityId: caseId,
+      previousValue: `${previousPer.user.name} (${previousPer.id})`,
+      newValue: `${newPer.user.name} (${newPer.id})`,
+      reason,
+      isDemo,
     });
 
     await createNotificationWithPush({
@@ -393,17 +471,15 @@ export async function updateCaseAlias(caseId: string, alias: string | null, acto
     });
 
     // The alias itself is not written to the audit log (privacy rule): only whether one is set.
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: actor.role,
-        action: "UPDATE_CASE_ALIAS",
-        entityType: "PACase",
-        entityId: caseId,
-        previousValue: JSON.stringify({ hasAlias: Boolean(paCase.alias) }),
-        newValue: JSON.stringify({ hasAlias: Boolean(alias) }),
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: actor.role,
+      action: "UPDATE_CASE_ALIAS",
+      entityType: "PACase",
+      entityId: caseId,
+      previousValue: { hasAlias: Boolean(paCase.alias) },
+      newValue: { hasAlias: Boolean(alias) },
+      isDemo,
     });
 
     return updated;
@@ -452,18 +528,16 @@ export async function transitionCaseStatus(
         if (REQUIRE_TEXT_FIELDS && (!reason || !reason.trim())) {
           throw new Error("Forzar el avance de etapa requiere un motivo.");
         }
-        await tx.auditLog.create({
-          data: {
-            userId: actorId,
-            role: actor.role,
-            action: "FORCE_STAGE_ADVANCE",
-            entityType: "PACase",
-            entityId: caseId,
-            previousValue: paCase.stage,
-            newValue: JSON.stringify({ toStatus, missing: gate.missing.map((s) => s.activityKey) }),
-            reason,
-            isDemo,
-          },
+        await recordAudit(tx, {
+          userId: actorId,
+          role: actor.role,
+          action: "FORCE_STAGE_ADVANCE",
+          entityType: "PACase",
+          entityId: caseId,
+          previousValue: paCase.stage,
+          newValue: { toStatus, missing: gate.missing.map((s) => s.activityKey) },
+          reason,
+          isDemo,
         });
       }
     }
@@ -550,31 +624,27 @@ export async function transitionCaseStatus(
       });
       const newValueMsg = `Retiro registrado. Cupo liberado. Personas seleccionadas esperando PER en la región: ${availableCount}`;
       
-      await tx.auditLog.create({
-        data: {
-          userId: actorId,
-          role: "COORDINATOR",
-          action: "CASE_WITHDRAWAL_NOTIFICATION",
-          entityType: "PACase",
-          entityId: caseId,
-          newValue: newValueMsg,
-          isDemo,
-        },
+      await recordAudit(tx, {
+        userId: actorId,
+        role: "COORDINATOR",
+        action: "CASE_WITHDRAWAL_NOTIFICATION",
+        entityType: "PACase",
+        entityId: caseId,
+        newValue: newValueMsg,
+        isDemo,
       });
     }
 
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: "COORDINATOR",
-        action: "TRANSITION_STATUS",
-        entityType: "PACase",
-        entityId: caseId,
-        previousValue: paCase.status,
-        newValue: toStatus,
-        reason,
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: "COORDINATOR",
+      action: "TRANSITION_STATUS",
+      entityType: "PACase",
+      entityId: caseId,
+      previousValue: paCase.status,
+      newValue: toStatus,
+      reason,
+      isDemo,
     });
 
     // Create Notification triggers

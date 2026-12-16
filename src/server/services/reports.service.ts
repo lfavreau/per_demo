@@ -1,7 +1,6 @@
 export interface KpiInput {
   cases: any[]; // PACase + per.user, candidate, iapRecords{domainMaps,goals}, sessionLogs, tasks{instrument}
   supervisions: any[];
-  activations: any[]; // NetworkActivation + networkDevice
 }
 
 export interface KpiResult {
@@ -43,7 +42,6 @@ export interface KpiResult {
   closedCount: number;
   closedWithSatisfaction: number;
   satisfactionPercent: number;
-  networkDevices: { type: string; name: string; activatedCount: number }[];
   generalCsvContent: string;
 }
 
@@ -51,7 +49,7 @@ export interface KpiResult {
 // consultados (con sus filtros isDemo y fecha de corte aplicados) y devuelve el mismo objeto
 // que antes se armaba inline en la página, para que el snapshot congelado (F01) y el cálculo
 // en vivo produzcan siempre la misma forma de datos.
-export function computeKpis({ cases: allCases, supervisions, activations }: KpiInput): KpiResult {
+export function computeKpis({ cases: allCases, supervisions }: KpiInput): KpiResult {
   const totalCasesCount = allCases.length;
 
   // 2. Compute Desaggregated Demographic Statistics
@@ -230,21 +228,6 @@ export function computeKpis({ cases: allCases, supervisions, activations }: KpiI
   const closedWithSatisfaction = closedCases.filter((c) => c.satisfactionTaskId).length;
   const satisfactionPercent = closedCount > 0 ? Math.round((closedWithSatisfaction / closedCount) * 100) : 0;
 
-  // Metric 8: Network Management (real activations grouped by type)
-  const deviceTypes = ["Salud", "Empleo", "Vivienda", "Educación", "Otro"];
-  const networkDevices = deviceTypes.map((type) => {
-    const typeActivations = activations.filter((act) => act.networkDevice.type === type);
-    const name = type === "Salud" ? "COSAM / Red APS de Salud" :
-                 type === "Empleo" ? "OMIL / Red SENCE regional" :
-                 type === "Vivienda" ? "Oficina Municipal de Vivienda / DIDECO" :
-                 type === "Educación" ? "Centros de Educación de Adultos (CEIA)" : "Otros Dispositivos";
-    return {
-      type,
-      name,
-      activatedCount: typeActivations.length,
-    };
-  });
-
   // Generate General Spreadsheet Matrix
   const generalCsvRows = allCases.map((c) => {
     const code = c.code;
@@ -311,7 +294,6 @@ export function computeKpis({ cases: allCases, supervisions, activations }: KpiI
     closedCount,
     closedWithSatisfaction,
     satisfactionPercent,
-    networkDevices,
     generalCsvContent,
   };
 }

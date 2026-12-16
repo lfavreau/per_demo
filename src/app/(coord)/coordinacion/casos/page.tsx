@@ -16,6 +16,7 @@ import ItineraryValidationPanel from "@/components/coordinator/ItineraryValidati
 import StageAdvanceButton from "@/components/coordinator/StageAdvanceButton";
 import WithdrawalModal from "@/components/coordinator/WithdrawalModal";
 import { REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
+import { recordReadAccess } from "@/server/services/audit.service";
 
 export const dynamic = "force-dynamic";
 
@@ -107,6 +108,14 @@ export default async function CoordinatorCasosPage({
 
     if (selectedCase) {
       selectedCaseDetails = selectedCase;
+      await recordReadAccess({
+        userId: user.id,
+        role: user.role,
+        resourceType: "CASE_DETAIL",
+        resourceId: selectedCase.id,
+        regionId: user.regionId,
+        isDemo,
+      });
 
       const now = new Date();
       const hasOverdueTask = selectedCase.tasks.some(

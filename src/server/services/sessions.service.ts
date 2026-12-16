@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { createNotificationWithPush } from "@/server/services/push.service";
 import { ensureCurrentStageTasks } from "@/server/services/itinerary.service";
+import { recordAudit } from "./audit.service";
 
 export interface CreateSessionLogInput {
   paCaseId: string;
@@ -72,16 +73,14 @@ export async function logSession(input: CreateSessionLogInput, actorId: string, 
       },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: "PER",
-        action: "LOG_SESSION",
-        entityType: "SessionLog",
-        entityId: session.id,
-        newValue: JSON.stringify({ sessionNumber, status: input.status }),
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: "PER",
+      action: "LOG_SESSION",
+      entityType: "SessionLog",
+      entityId: session.id,
+      newValue: { sessionNumber, status: input.status },
+      isDemo,
     });
 
     if (input.status === "ENVIADA") {
@@ -126,17 +125,15 @@ export async function validateSession(sessionId: string, actorId: string, isDemo
     // Intermedia en el mismo momento en vez de esperar al próximo cierre de etapa.
     await ensureCurrentStageTasks(session.paCaseId, actorId, isDemo, tx);
 
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: "COORDINATOR",
-        action: "VALIDATE_SESSION",
-        entityType: "SessionLog",
-        entityId: sessionId,
-        previousValue: session.status,
-        newValue: "VALIDADA",
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: "COORDINATOR",
+      action: "VALIDATE_SESSION",
+      entityType: "SessionLog",
+      entityId: sessionId,
+      previousValue: session.status,
+      newValue: "VALIDADA",
+      isDemo,
     });
 
     const perProfile = await tx.pERProfile.findUnique({ where: { id: session.perId } });
@@ -188,18 +185,16 @@ export async function returnSession(
       data: { status: "DEVUELTA", coordinatorFeedbackId: feedback.id },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: "COORDINATOR",
-        action: "RETURN_SESSION",
-        entityType: "SessionLog",
-        entityId: sessionId,
-        previousValue: session.status,
-        newValue: "DEVUELTA",
-        reason: feedbackText,
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: "COORDINATOR",
+      action: "RETURN_SESSION",
+      entityType: "SessionLog",
+      entityId: sessionId,
+      previousValue: session.status,
+      newValue: "DEVUELTA",
+      reason: feedbackText,
+      isDemo,
     });
 
     if (perProfile) {

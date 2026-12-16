@@ -173,7 +173,6 @@ export default function AppShell({ children, user }: AppShellProps) {
       { name: "Gestión de Usuarios", path: "/admin/usuarios", icon: "👥" },
       { name: "Acompañamientos", path: "/admin/casos", icon: "🤝" },
       { name: "Instrumentos", path: "/admin/instrumentos", icon: "📋" },
-      { name: "Catálogo de Redes", path: "/admin/redes", icon: "🌐" },
       { name: "Reportes SENDA", path: "/admin/reportes", icon: "📥" },
       { name: "Auditoría", path: "/admin/auditoria", icon: "🛡️" },
     ],
@@ -183,7 +182,6 @@ export default function AppShell({ children, user }: AppShellProps) {
       { name: "Acompañamientos", path: "/coordinacion/casos", icon: "🤝" },
       { name: "Validación", path: "/coordinacion/alertas", icon: "✓" },
       { name: "Supervisiones", path: "/coordinacion/supervisiones", icon: "🗓️" },
-      { name: "Gestión de Redes", path: "/coordinacion/redes", icon: "🌐" },
     ],
     PER: [
       { name: "Mi Agenda", path: "/per", icon: "📅" },

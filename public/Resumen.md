@@ -2,7 +2,7 @@
 
 Esta plataforma actúa como una capa de coordinación, seguimiento operativo y trazabilidad para el Pilotaje de Recuperación Basada en Pares PER 2026-2027. Su objetivo es apoyar el cumplimiento del acompañamiento no clínico, la integración social, la supervisión técnica, el registro documental y la sistematización de información requerida por el proyecto.
 
-La app no reemplaza el registro oficial ni los documentos institucionales del proyecto. Los documentos, formularios, carpetas, actas, IAP, bitácoras, evaluaciones y evidencias siguen gestionándose fuera de la app (por ejemplo, en formularios de Google). La app organiza esos recursos, los vincula al pipeline del proyecto, los transforma en tareas, notifica responsables, registra estados, permite validación de coordinación y genera indicadores de seguimiento.
+La app no reemplaza el registro oficial ni los documentos institucionales del proyecto. Los documentos, formularios, actas y evidencias externas que el convenio mantiene fuera de la plataforma pueden vincularse mediante enlaces. La app organiza esos recursos, los vincula al pipeline del proyecto, los transforma en tareas, notifica responsables, registra estados, permite validación de coordinación y genera indicadores de seguimiento.
 
 ---
 

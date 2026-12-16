@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { updateInstrumentPlacement } from "@/server/services/instruments.service";
+import { archiveDeletedRecord, recordAudit } from "@/server/services/audit.service";
 
 export async function createPERUserAction(formData: FormData) {
   const adminUser = await requireUser(["ADMIN"]);
@@ -54,16 +55,14 @@ export async function createPERUserAction(formData: FormData) {
       },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: adminUser.id,
-        role: adminUser.role,
-        action: "CREACION_USUARIO_PER",
-        entityType: "USER",
-        entityId: user.id,
-        newValue: `Creado usuario PER '${name}' (${email}) asignado a región ${regionId}`,
-        isDemo: Boolean(adminUser.isDemo),
-      },
+    await recordAudit(tx, {
+      userId: adminUser.id,
+      role: adminUser.role,
+      action: "CREACION_USUARIO_PER",
+      entityType: "USER",
+      entityId: user.id,
+      newValue: `Creado usuario PER '${name}' (${email}) asignado a región ${regionId}`,
+      isDemo: Boolean(adminUser.isDemo),
     });
 
     return user;
@@ -115,17 +114,15 @@ export async function updatePERUserAction(formData: FormData) {
       data: { regionId },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: adminUser.id,
-        role: adminUser.role,
-        action: "EDICION_USUARIO_PER",
-        entityType: "USER",
-        entityId: userId,
-        previousValue: `${targetUser!.name} (${targetUser!.email}) - región ${targetUser!.regionId}`,
-        newValue: `${name} (${email}) - región ${regionId}`,
-        isDemo: Boolean(adminUser.isDemo),
-      },
+    await recordAudit(tx, {
+      userId: adminUser.id,
+      role: adminUser.role,
+      action: "EDICION_USUARIO_PER",
+      entityType: "USER",
+      entityId: userId,
+      previousValue: `${targetUser!.name} (${targetUser!.email}) - región ${targetUser!.regionId}`,
+      newValue: `${name} (${email}) - región ${regionId}`,
+      isDemo: Boolean(adminUser.isDemo),
     });
   });
 
@@ -149,7 +146,14 @@ export async function deletePERUserAction(formData: FormData) {
 
   const targetUser = await prisma.user.findUnique({
     where: { id: userId },
-    include: { profile: { include: { _count: { select: { cases: true } } } } },
+    include: {
+      profile: {
+        include: {
+          trainingRecords: true,
+          _count: { select: { cases: true } },
+        },
+      },
+    },
   });
 
   if (!targetUser || targetUser.role !== "PER") {
@@ -163,18 +167,48 @@ export async function deletePERUserAction(formData: FormData) {
 
   try {
     await prisma.$transaction(async (tx) => {
+      const archive = await archiveDeletedRecord(tx, {
+        entityType: "User",
+        entityId: targetUser.id,
+        entityCode: targetUser.email,
+        regionId: targetUser.regionId,
+        deletedByUserId: adminUser.id,
+        deletedByRole: adminUser.role,
+        relatedCounts: {
+          profile: targetUser.profile ? 1 : 0,
+          trainingRecords: targetUser.profile?.trainingRecords.length ?? 0,
+        },
+        snapshot: {
+          user: {
+            id: targetUser.id,
+            name: targetUser.name,
+            email: targetUser.email,
+            phone: targetUser.phone,
+            role: targetUser.role,
+            regionId: targetUser.regionId,
+            active: targetUser.active,
+            isDemo: targetUser.isDemo,
+            createdAt: targetUser.createdAt,
+          },
+          profile: targetUser.profile,
+        },
+        isDemo: Boolean(adminUser.isDemo),
+      });
+
+      if (targetUser.profile?.trainingRecords.length) {
+        await tx.trainingRecord.deleteMany({ where: { perId: targetUser.profile.id } });
+      }
       await tx.user.delete({ where: { id: userId } });
 
-      await tx.auditLog.create({
-        data: {
-          userId: adminUser.id,
-          role: adminUser.role,
-          action: "ELIMINACION_USUARIO_PER",
-          entityType: "USER",
-          entityId: userId,
-          previousValue: `${targetUser!.name} (${targetUser!.email}) - región ${targetUser!.regionId}`,
-          isDemo: Boolean(adminUser.isDemo),
-        },
+      await recordAudit(tx, {
+        userId: adminUser.id,
+        role: adminUser.role,
+        action: "ELIMINACION_USUARIO_PER",
+        entityType: "USER",
+        entityId: userId,
+        previousValue: `${targetUser!.name} (${targetUser!.email}) - región ${targetUser!.regionId}`,
+        newValue: { archiveId: archive.id },
+        isDemo: Boolean(adminUser.isDemo),
       });
     });
   } catch {
@@ -210,16 +244,14 @@ export async function toggleUserStatusAction(formData: FormData) {
     data: { active: updatedStatus },
   });
 
-  await prisma.auditLog.create({
-    data: {
-      userId: adminUser.id,
-      role: adminUser.role,
-      action: updatedStatus ? "ACTIVACION_USUARIO" : "DESACTIVACION_USUARIO",
-      entityType: "USER",
-      entityId: userId,
-      newValue: `Usuario ${targetUser.email} ${updatedStatus ? "habilitado" : "deshabilitado"}`,
-      isDemo: Boolean(adminUser.isDemo),
-    },
+  await recordAudit(prisma, {
+    userId: adminUser.id,
+    role: adminUser.role,
+    action: updatedStatus ? "ACTIVACION_USUARIO" : "DESACTIVACION_USUARIO",
+    entityType: "USER",
+    entityId: userId,
+    newValue: `Usuario ${targetUser.email} ${updatedStatus ? "habilitado" : "deshabilitado"}`,
+    isDemo: Boolean(adminUser.isDemo),
   });
 
   revalidatePath("/admin/usuarios");

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { recordAudit } from "./audit.service";
 
 export async function updateTaskStatus({
   taskId,
@@ -100,7 +101,7 @@ export async function updateTaskStatus({
       data: {
         status: toStatus,
         // Enlace que el PER entrega (formulario o documento externo); no se verifica contra ningún servicio.
-        googleUrl: toStatus === "ENVIADA" && note ? note : current.googleUrl,
+        externalUrl: toStatus === "ENVIADA" && note ? note : current.externalUrl,
         contentJson: contentJson !== undefined ? contentJson : current.contentJson,
       },
     });
@@ -115,18 +116,16 @@ export async function updateTaskStatus({
       },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: actor.role,
-        action: "UPDATE_TASK_STATUS",
-        entityType: "Task",
-        entityId: taskId,
-        previousValue: current.status,
-        newValue: JSON.stringify({ status: toStatus }),
-        reason: eventNote ?? note,
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: actor.role,
+      action: "UPDATE_TASK_STATUS",
+      entityType: "Task",
+      entityId: taskId,
+      previousValue: current.status,
+      newValue: { status: toStatus },
+      reason: eventNote ?? note,
+      isDemo,
     });
 
     return result;

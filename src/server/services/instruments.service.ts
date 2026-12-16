@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { recordAudit } from "./audit.service";
 
 export async function updateInstrumentPlacement({
   instrumentId,
@@ -22,17 +23,15 @@ export async function updateInstrumentPlacement({
       data: { stageId, order },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: "ADMIN",
-        action: "UPDATE_INSTRUMENT_PLACEMENT",
-        entityType: "Instrument",
-        entityId: instrumentId,
-        previousValue: JSON.stringify({ stageId: instrument.stageId, order: instrument.order }),
-        newValue: JSON.stringify({ stageId, order }),
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: "ADMIN",
+      action: "UPDATE_INSTRUMENT_PLACEMENT",
+      entityType: "Instrument",
+      entityId: instrumentId,
+      previousValue: { stageId: instrument.stageId, order: instrument.order },
+      newValue: { stageId, order },
+      isDemo,
     });
 
     return updated;

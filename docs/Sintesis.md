@@ -113,7 +113,6 @@ Para cada pieza de trabajo responde: **qué** hacer · **quién** · **para qué
 | Acompañamientos | `/casos` | Validar y formalizar dupla, timeline, avance de etapa, retiro/deserción, enlaces a carpeta/IAP/Acta |
 | Validación sesiones | `/sesiones` | Bandeja → modal completo → Aprobar o Devolver con observaciones |
 | Supervisiones | `/supervisiones` | Dotación PER (Activo/Inactivo), registrar supervisión, semáforo 💚 / ⚠️ >15 d / 🔴 >30 d |
-| Redes | `/redes` | Dispositivos territoriales, activaciones (derivaciones), focus groups y reuniones de equipo (Fase 5) |
 | Alertas | `/alertas` | Hitos por validar, casos sin bitácora, tareas atrasadas |
 
 ### Administrador Nacional — `/admin`
@@ -223,7 +222,7 @@ src/server/        services (cases, sessions, tasks, alerts, push)
 ```
 
 ### Modelo de datos (núcleo)
-`User` · `PERProfile` · `PACandidate` · `PACase` (+ historial de estado y etapa) · `SessionLog` · `Task` (+ eventos, feedback) · `Instrument` · `IAPRecord` (+ mapas por ámbito, objetivos) · `Supervision` · `Alert` · `NetworkDevice` / `NetworkActivation` · `Phase5Record` · `DocumentRecord` · `ReportSnapshot` · `AuditLog` · `Notification` · `PushSubscription`.
+`User` · `PERProfile` · `PACandidate` · `PACase` (+ historial de estado y etapa) · `SessionLog` · `Task` (+ eventos, feedback) · `Instrument` · `IAPRecord` (+ mapas por ámbito, objetivos) · `Supervision` · `Alert` · `DocumentRecord` · `ReportSnapshot` · `AuditLog` · `Notification` · `PushSubscription`.
 
 ### Despliegue
 | Destino | Notas |

@@ -9,6 +9,7 @@ import CandidateStatusSelect from "@/components/coordinator/CandidateStatusSelec
 import CaseName from "@/components/cases/CaseName";
 import { REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
 import { CASE_ALIAS_MAX_LENGTH } from "@/lib/nomenclatures";
+import { recordReadAccess } from "@/server/services/audit.service";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,14 @@ export default async function CoordinatorCandidatasPage({
   }
 
   const isDemo = Boolean(user.isDemo);
+
+  await recordReadAccess({
+    userId: user.id,
+    role: user.role,
+    resourceType: "CANDIDATES_VIEW",
+    regionId: user.regionId,
+    isDemo,
+  });
 
   // 1. Personas registradas en la región (todas, con o sin PER)
   const candidates = await prisma.pACandidate.findMany({

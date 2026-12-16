@@ -28,11 +28,11 @@ export async function logSessionAction(data: Omit<CreateSessionLogInput, "perId"
   }
 }
 
-export async function submitTaskAction(taskId: string, googleUrl: string) {
+export async function submitTaskAction(taskId: string, externalUrl: string) {
   const user = await getCurrentUser();
   if (!user || user.role !== "PER") throw new Error("No autorizado");
 
-  if (REQUIRE_TEXT_FIELDS && !googleUrl) {
+  if (REQUIRE_TEXT_FIELDS && !externalUrl) {
     return { error: "Por favor, ingresa el enlace de la entrega" };
   }
 
@@ -40,7 +40,7 @@ export async function submitTaskAction(taskId: string, googleUrl: string) {
     await updateTaskStatus({
       taskId,
       toStatus: "ENVIADA",
-      note: googleUrl,
+      note: externalUrl,
       actorId: user.id,
       isDemo: user.isDemo,
     });

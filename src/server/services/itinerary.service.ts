@@ -9,6 +9,7 @@ import {
   type ItineraryStepDef,
 } from "@/lib/instrument-itinerary";
 import { MAX_PLAN_WEEK, MIN_SESSIONS_FOR_INTERMEDIATE_EVALUATION, REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
+import { recordAudit, recordEntityVersion } from "./audit.service";
 
 type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -21,7 +22,7 @@ interface ItineraryStepState {
   taskId?: string;
   status?: string;
   contentJson?: string | null;
-  googleUrl?: string | null;
+  externalUrl?: string | null;
   submissionMode: "EXTERNAL_LINK" | "NATIVE_FORM";
   optional: boolean;
   /** La actividad ya estuvo validada y se volvió a abrir (edición solicitada o editada por el PER). */
@@ -220,7 +221,7 @@ export async function getItineraryState(paCaseId: string, isDemo: boolean) {
       taskId: task?.id,
       status: task?.status,
       contentJson: task?.contentJson,
-      googleUrl: task?.googleUrl,
+      externalUrl: task?.externalUrl,
       submissionMode: step.submissionMode,
       optional: step.optional,
       reopened: kind === "CURRENT" && !!task && reopenedTaskIds.has(task.id),
@@ -624,43 +625,65 @@ export async function submitItineraryStep({
 
   const updated = await updateTaskStatus({ taskId, toStatus: "ENVIADA", actorId, isDemo, contentJson, eventNote });
 
-  if (isEdit && task.paCaseId) {
+  const hasContentChange = Boolean(previousContent && previousContent !== contentJson);
+
+  if ((isEdit && task.paCaseId) || hasContentChange) {
     await prisma.$transaction(async (tx) => {
-      await tx.auditLog.create({
-        data: {
+      if (hasContentChange && previousContent) {
+        let parsedPrev: unknown = previousContent;
+        try {
+          parsedPrev = JSON.parse(previousContent);
+        } catch {
+          // keep raw string
+        }
+        await recordEntityVersion(tx, {
+          entityType: "TASK_FORM",
+          entityId: taskId,
+          paCaseId: task.paCaseId,
+          previousContent: parsedPrev,
+          newContent: storedValues,
+          editedByUserId: actorId,
+          editedByRole: actor.role,
+          reason: eventNote ?? (previousStatus === "DEVUELTA" ? "Reenvío tras devolución" : null),
+          isDemo,
+        });
+      }
+
+      if (isEdit && task.paCaseId) {
+        await recordAudit(tx, {
           userId: actorId,
           role: actor.role,
           action: "EDIT_ITINERARY_STEP",
           entityType: "Task",
           entityId: taskId,
           previousValue: previousStatus,
-          newValue: JSON.stringify({ status: "ENVIADA", activityKey: step.activityKey, changedFields: changedKeys(previousContent, contentJson) }),
+          newValue: { status: "ENVIADA", activityKey: step.activityKey, changedFields: changedKeys(previousContent, contentJson) },
           reason: eventNote,
           isDemo,
-        },
-      });
-      if (byStaff) {
-        // Coordinación editó: el PER se entera (sin el texto) y la actividad vuelve a su revisión.
-        if (task.assignedToUserId) {
-          await createNotificationWithPush(
-            {
-              userId: task.assignedToUserId,
-              title: "Coordinación modificó tu actividad",
-              message: `Caso ${task.paCase?.code ?? ""}: «${step.title}». Coordinación hizo cambios y la dejó en revisión.`,
-              link: `/per/casos/${task.paCaseId}/etapa`,
-              isDemo,
-            },
-            tx
-          );
-        }
-      } else {
-        await notifyRegionCoordinators(tx, {
-          regionId: task.regionId,
-          isDemo,
-          title: previousStatus === "VALIDADA" ? "Actividad editada tras validarse" : "Actividad modificada antes de revisar",
-          message: `Caso ${task.paCase?.code ?? ""}: ${step.title}. Requiere nueva revisión.`,
-          link: `/coordinacion/casos?caseCode=${task.paCase?.code ?? ""}`,
         });
+        if (byStaff) {
+          // Coordinación editó: el PER se entera (sin el texto) y la actividad vuelve a su revisión.
+          if (task.assignedToUserId) {
+            await createNotificationWithPush(
+              {
+                userId: task.assignedToUserId,
+                title: "Coordinación modificó tu actividad",
+                message: `Caso ${task.paCase?.code ?? ""}: «${step.title}». Coordinación hizo cambios y la dejó en revisión.`,
+                link: `/per/casos/${task.paCaseId}/etapa`,
+                isDemo,
+              },
+              tx
+            );
+          }
+        } else {
+          await notifyRegionCoordinators(tx, {
+            regionId: task.regionId,
+            isDemo,
+            title: previousStatus === "VALIDADA" ? "Actividad editada tras validarse" : "Actividad modificada antes de revisar",
+            message: `Caso ${task.paCase?.code ?? ""}: ${step.title}. Requiere nueva revisión.`,
+            link: `/coordinacion/casos?caseCode=${task.paCase?.code ?? ""}`,
+          });
+        }
       }
     });
   }
@@ -706,18 +729,16 @@ export async function reopenValidation({
   const updated = await updateTaskStatus({ taskId, toStatus, actorId, isDemo, eventNote, ...(toStatus === "DEVUELTA" ? { note: eventNote } : {}) });
 
   await prisma.$transaction(async (tx) => {
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: actor.role,
-        action: "REOPEN_VALIDATION",
-        entityType: "Task",
-        entityId: taskId,
-        previousValue: "VALIDADA",
-        newValue: JSON.stringify({ status: toStatus, mode }),
-        reason: trimmed,
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: actor.role,
+      action: "REOPEN_VALIDATION",
+      entityType: "Task",
+      entityId: taskId,
+      previousValue: "VALIDADA",
+      newValue: { status: toStatus, mode },
+      reason: trimmed,
+      isDemo,
     });
     if (mode === "REQUEST_EDIT" && task.assignedToUserId && task.paCase) {
       await createNotificationWithPush(
@@ -868,7 +889,7 @@ export interface ActivityHistoryItem {
   submissionMode: "EXTERNAL_LINK" | "NATIVE_FORM";
   contentTarget: "TASK_JSON" | "IAP_DOMAIN_MAP" | "IAP_GOAL" | null;
   contentJson: string | null;
-  googleUrl: string | null;
+  externalUrl: string | null;
   /** Estuvo validada y se reabrió. */
   reopened: boolean;
   /** Reemplazada por su reformulación: se puede ver, pero ya no se edita ni se devuelve. */
@@ -912,7 +933,7 @@ export async function getCaseActivityHistory(paCaseId: string, isDemo: boolean):
       submissionMode: step.submissionMode,
       contentTarget: step.contentTarget as ActivityHistoryItem["contentTarget"],
       contentJson: task.contentJson,
-      googleUrl: task.googleUrl,
+      externalUrl: task.externalUrl,
       reopened: task.events.some((e) => e.fromStatus === "VALIDADA"),
       superseded: planSuperseded && step.activityKey === "ACTIVIDAD_4_PLANIFICACION",
       events: task.events.map((e) => ({
@@ -961,7 +982,7 @@ export async function ensureWithdrawalStep(paCaseId: string, kind: "PA" | "PER",
 
     const paCase = await tx.pACase.findUnique({ where: { id: paCaseId }, include: { per: true } });
     if (!paCase) throw new Error("Caso no encontrado");
-    await assertCanOperateWithdrawal(tx, paCase, actorId, isDemo);
+    const actor = await assertCanOperateWithdrawal(tx, paCase, actorId, isDemo);
 
     const step = getStepByActivityKey(activityKey);
     const instrument = await tx.instrument.findFirst({ where: { activityKey, status: "VIGENTE" } });
@@ -970,7 +991,7 @@ export async function ensureWithdrawalStep(paCaseId: string, kind: "PA" | "PER",
     const dueDate = new Date();
     dueDate.setDate(dueDate.getDate() + (instrument.defaultDueDays || 7));
 
-    return tx.task.create({
+    const createdTask = await tx.task.create({
       data: {
         paCaseId,
         instrumentId: instrument.id,
@@ -985,6 +1006,18 @@ export async function ensureWithdrawalStep(paCaseId: string, kind: "PA" | "PER",
         isDemo,
       },
     });
+
+    await recordAudit(tx, {
+      userId: actorId,
+      role: actor.role,
+      action: "INITIATE_WITHDRAWAL",
+      entityType: "PACase",
+      entityId: paCaseId,
+      newValue: { paCaseId, kind, taskId: createdTask.id },
+      isDemo,
+    });
+
+    return createdTask;
   });
 }
 
@@ -1014,16 +1047,15 @@ export async function cancelWithdrawal(paCaseId: string, actorId: string, isDemo
     await tx.alert.deleteMany({ where: { taskId: { in: taskIds } } });
     await tx.task.deleteMany({ where: { id: { in: taskIds } } });
 
-    await tx.auditLog.create({
-      data: {
-        userId: actorId,
-        role: actor.role,
-        action: "CANCEL_WITHDRAWAL",
-        entityType: "PACase",
-        entityId: paCaseId,
-        previousValue: JSON.stringify(tasks.map((t) => t.status)),
-        isDemo,
-      },
+    await recordAudit(tx, {
+      userId: actorId,
+      role: actor.role,
+      action: "CANCEL_WITHDRAWAL",
+      entityType: "PACase",
+      entityId: paCaseId,
+      previousValue: tasks.map((t) => t.status),
+      newValue: { paCaseId, cancelledTaskIds: taskIds },
+      isDemo,
     });
 
     await createNotificationWithPush(

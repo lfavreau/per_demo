@@ -294,7 +294,7 @@ La plataforma no muestra todos los instrumentos del IAP a la vez. Cada caso avan
 |---|---|---|
 | 1 | Actividad 5: Evaluación conjunta del proceso (Final) | Las mismas 7 preguntas de la evaluación intermedia, aplicadas al cierre del proceso |
 | 2 | Actividad 6: Reflexiones finales del PER | Reflexiones personales del PER sobre todo el proceso de acompañamiento |
-| 3 | Encuesta de Satisfacción PA | Formulario externo de Google Forms — **requisito obligatorio para el egreso** |
+| 3 | Encuesta de Satisfacción PA | Formulario externo (enlace) — **requisito obligatorio para el egreso** |
 
 **Formularios de Abandono** *(condicionales)*: si coordinación registra un retiro voluntario o una deserción, se habilita bajo demanda un formulario de abandono (uno para la persona acompañada, otro para el PER) que no depende de en qué etapa esté el caso.
 
@@ -482,7 +482,7 @@ Es como una **libreta de trabajo digital** que te ayuda a:
 
 ### ¿Qué NO es esta aplicación?
 
-> **Importante**: La app **no reemplaza** los documentos oficiales del programa. Los formularios externos (por ejemplo, Google Forms) se siguen completando fuera de la app; la app los vincula al pipeline del proyecto y los transforma en tareas, notificaciones, validaciones y trazabilidad. No se conecta a Google Drive ni a ninguna API de Google.
+> **Importante**: La app **no reemplaza** los documentos oficiales del programa. Los formularios externos se completan fuera de la app y se registran aquí mediante su enlace; la plataforma los vincula al pipeline del proyecto y los transforma en tareas, notificaciones, validaciones y trazabilidad.
 
 ### Principio operativo
 
@@ -609,7 +609,6 @@ Un botón de **tres líneas (☰)** abre el panel lateral con las secciones disp
 | 📊 | Resumen | `/admin` |
 | 👥 | Gestión de Usuarios | `/admin/usuarios` |
 | 📋 | Instrumentos | `/admin/instrumentos` |
-| 🌐 | Catálogo de Redes | `/admin/redes` |
 | 📥 | Reportes SENDA | `/admin/reportes` |
 | 🛡️ | Auditoría | `/admin/auditoria` |
 
@@ -621,7 +620,6 @@ Un botón de **tres líneas (☰)** abre el panel lateral con las secciones disp
 | 🤝 | Acompañamientos | `/coordinacion/casos` |
 | ✓ | Validación | `/coordinacion/alertas` |
 | 🗓️ | Supervisiones | `/coordinacion/supervisiones` |
-| 🌐 | Gestión de Redes | `/coordinacion/redes` |
 
 > El menú del coordinador bajó de 7 a 6 secciones: "Validación Sesiones" y "Alertas y Tareas" se fusionaron en una sola bandeja de validación (ver [§16.3](#163-bandeja-de-validación-registros-de-acompañamiento-e-hitos)); las alertas de atraso/inactividad se movieron al Resumen Regional y ya no tienen ítem propio de menú.
 
@@ -864,21 +862,7 @@ El estado se muestra de solo lectura, con una nota que apunta a `/admin/usuarios
 
 ---
 
-### 16.6 Gestión de redes (`/coordinacion/redes`)
-
-Tres componentes:
-
-| Sección | Función |
-|---|---|
-| **Dispositivos Territoriales** | Directorio de instituciones de apoyo (CESFAM, OMIL, ONG, etc.), con alta desde este mismo panel |
-| **Activaciones de Red** | Registro de derivaciones de un caso a una institución |
-| **Actividades Fase 5** | Registro de encuentros grupales (focus groups, open spaces) |
-
-> El Administrador Nacional tiene una vista de solo lectura del catálogo de **todas** las regiones en `/admin/redes` (§17), para reportes SENDA y dirección — el alta sigue haciéndose aquí.
-
----
-
-### 16.7 Alertas automáticas (`/coordinacion`, panel "Casos que Requieren Apoyo Metodológico")
+### 16.6 Alertas automáticas (`/coordinacion`, panel "Casos que Requieren Apoyo Metodológico")
 
 Ya no existe un botón para evaluar alertas ni un ítem de menú propio: las reglas se recalculan solas cada vez que abres tu Resumen Regional (§16.1), y se resuelven desde el mismo panel.
 
@@ -1006,12 +990,6 @@ Registro **inmutable** de todas las acciones realizadas en la plataforma:
 | Valores | Datos previos y nuevos |
 
 > Este registro **no se puede borrar ni modificar**. El botón **"📥 Exportar a CSV"** permite descargarlo para análisis en Excel.
-
----
-
-### 17.6 Catálogo Nacional de Redes (`/admin/redes`)
-
-Vista de solo lectura, consolidada a nivel país, del catálogo de dispositivos territoriales que cada Coordinación Regional carga desde su propio `/coordinacion/redes`. Tiene filtro por región y muestra el número de activaciones de cada dispositivo. Sirve como referencia para reportes SENDA y dirección — el alta de un dispositivo se sigue haciendo desde la región, no desde acá.
 
 ---
 

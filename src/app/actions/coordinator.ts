@@ -12,6 +12,7 @@ import { prisma } from "@/lib/db";
 import { createNotificationWithPush } from "@/server/services/push.service";
 import { REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
 import { CASE_ALIAS_MAX_LENGTH, normalizeCaseAlias } from "@/lib/nomenclatures";
+import { recordAudit, recordEntityVersion } from "@/server/services/audit.service";
 
 export interface ActionResult {
   status: "idle" | "success" | "error";
@@ -309,22 +310,34 @@ export async function freezeSnapshotAction(formData: FormData): Promise<void> {
   }
 
   const regFilter = regionId === "NACIONAL" ? null : regionId;
-  await prisma.reportSnapshot.deleteMany({
-    where: {
-      periodKey,
-      regionId: regFilter,
-      isDemo: user.isDemo,
-    },
-  });
+  await prisma.$transaction(async (tx) => {
+    await tx.reportSnapshot.deleteMany({
+      where: {
+        periodKey,
+        regionId: regFilter,
+        isDemo: user.isDemo,
+      },
+    });
 
-  await prisma.reportSnapshot.create({
-    data: {
-      periodKey,
-      regionId: regFilter,
-      cutOffDate: new Date(cutOffDateStr),
-      kpisJson,
+    const snapshot = await tx.reportSnapshot.create({
+      data: {
+        periodKey,
+        regionId: regFilter,
+        cutOffDate: new Date(cutOffDateStr),
+        kpisJson,
+        isDemo: user.isDemo,
+      },
+    });
+
+    await recordAudit(tx, {
+      userId: user.id,
+      role: user.role,
+      action: "FREEZE_REPORT_SNAPSHOT",
+      entityType: "ReportSnapshot",
+      entityId: snapshot.id,
+      newValue: { periodKey, regionId: regFilter, cutOffDate: cutOffDateStr },
       isDemo: user.isDemo,
-    },
+    });
   });
 
   // Notify regional coordinators and admins
@@ -393,23 +406,21 @@ export async function logSupervisionAction(formData: FormData): Promise<void> {
         date,
         durationMinutes,
         observations: topic,
-        modality: "MEET",
+        modality: "VIDEOLLAMADA",
         status: "AGENDADA",
         casesReviewedSerialized: "[]",
         isDemo: user.isDemo,
       },
     });
 
-    await tx.auditLog.create({
-      data: {
-        userId: user.id,
-        role: "COORDINATOR",
-        action: "SCHEDULE_SUPERVISION",
-        entityType: "Supervision",
-        entityId: created.id,
-        newValue: JSON.stringify({ perId, dateStr, durationMinutes }),
-        isDemo: user.isDemo,
-      },
+    await recordAudit(tx, {
+      userId: user.id,
+      role: user.role,
+      action: "SCHEDULE_SUPERVISION",
+      entityType: "Supervision",
+      entityId: created.id,
+      newValue: { perId, dateStr, durationMinutes },
+      isDemo: user.isDemo,
     });
     return created;
   });
@@ -423,126 +434,6 @@ export async function logSupervisionAction(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/coordinacion/supervisiones");
-}
-
-export async function registerNetworkDeviceAction(formData: FormData): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
-  if (user.role !== "COORDINATOR" && user.role !== "ADMIN") {
-    throw new Error("No autorizado");
-  }
-
-  const name = (formData.get("name") as string)?.trim();
-  const type = formData.get("type") as string;
-  const contactPerson = formData.get("contactPerson") as string;
-
-  if (!type || (REQUIRE_TEXT_FIELDS && !name)) {
-    throw new Error("El nombre y el tipo de dispositivo son obligatorios");
-  }
-
-  const regionId = user.regionId || (formData.get("regionId") as string);
-  if (!regionId) {
-    throw new Error("Región no especificada");
-  }
-
-  await prisma.networkDevice.create({
-    data: {
-      name,
-      type,
-      contactPerson,
-      regionId,
-      isDemo: user.isDemo,
-    },
-  });
-
-  revalidatePath("/coordinacion/redes");
-  revalidatePath("/admin/redes");
-}
-
-export async function logNetworkActivationAction(formData: FormData): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
-  if (user.role !== "COORDINATOR" && user.role !== "ADMIN") {
-    throw new Error("No autorizado");
-  }
-
-  const caseId = formData.get("caseId") as string;
-  const networkDeviceId = formData.get("networkDeviceId") as string;
-  const dateStr = formData.get("date") as string;
-  const description = formData.get("description") as string;
-  const driveDocId = formData.get("driveDocId") as string;
-
-  if (!networkDeviceId || !dateStr || (REQUIRE_TEXT_FIELDS && !description)) {
-    throw new Error("El dispositivo, fecha y descripción son obligatorios");
-  }
-
-  const device = await prisma.networkDevice.findUnique({ where: { id: networkDeviceId } });
-  if (!device || device.isDemo !== user.isDemo) {
-    throw new Error("El dispositivo no pertenece al modo de trabajo actual");
-  }
-  if (caseId) {
-    const paCase = await prisma.pACase.findUnique({ where: { id: caseId } });
-    if (!paCase || paCase.isDemo !== user.isDemo || paCase.regionId !== device.regionId) {
-      throw new Error("El caso no pertenece al modo o región del dispositivo");
-    }
-  }
-
-  await prisma.networkActivation.create({
-    data: {
-      caseId: caseId || null,
-      networkDeviceId,
-      date: new Date(dateStr),
-      description,
-      driveDocId,
-      isDemo: user.isDemo,
-    },
-  });
-
-  revalidatePath("/coordinacion/redes");
-  revalidatePath("/admin/reportes");
-}
-
-export async function registerPhase5RecordAction(formData: FormData): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
-  if (user.role !== "COORDINATOR" && user.role !== "ADMIN") {
-    throw new Error("No autorizado");
-  }
-
-  const type = formData.get("type") as string;
-  const dateStr = formData.get("date") as string;
-  const participantsCountStr = formData.get("participantsCount") as string;
-  const driveUrl = formData.get("driveUrl") as string;
-  const notes = formData.get("notes") as string;
-
-  if (!type || !dateStr || !participantsCountStr || (REQUIRE_TEXT_FIELDS && !driveUrl)) {
-    throw new Error("Tipo, fecha, cantidad de participantes y URL son obligatorios");
-  }
-
-  const regionId = user.regionId || (formData.get("regionId") as string);
-  if (!regionId) {
-    throw new Error("Región no especificada");
-  }
-
-  await prisma.phase5Record.create({
-    data: {
-      type,
-      regionId,
-      date: new Date(dateStr),
-      participantsCount: parseInt(participantsCountStr, 10),
-      driveUrl,
-      notes,
-      isDemo: user.isDemo,
-    },
-  });
-
-  revalidatePath("/coordinacion/redes");
 }
 
 export async function createCandidateAction(formData: FormData): Promise<void> {
@@ -566,16 +457,29 @@ export async function createCandidateAction(formData: FormData): Promise<void> {
     throw new Error("Región no especificada");
   }
 
-  await prisma.pACandidate.create({
-    data: {
-      regionId,
-      sourceCenter,
-      status,
-      notes,
-      gender,
-      ageRange,
+  await prisma.$transaction(async (tx) => {
+    const created = await tx.pACandidate.create({
+      data: {
+        regionId,
+        sourceCenter,
+        status,
+        notes,
+        gender,
+        ageRange,
+        createdByUserId: user.id,
+        isDemo: Boolean(user.isDemo),
+      },
+    });
+
+    await recordAudit(tx, {
+      userId: user.id,
+      role: user.role,
+      action: "CREATE_CANDIDATE",
+      entityType: "PACandidate",
+      entityId: created.id,
+      newValue: { regionId, status, gender, ageRange },
       isDemo: Boolean(user.isDemo),
-    },
+    });
   });
 
   revalidatePath("/coordinacion/candidatas");
@@ -656,17 +560,38 @@ export async function updatePersonaAction(_prev: ActionResult, formData: FormDat
           data: { alias: normalizeCaseAlias(sourceCenter) },
         });
       }
-      await tx.auditLog.create({
-        data: {
-          userId: user.id,
-          role: user.role,
-          action: "UPDATE_CANDIDATE",
-          entityType: "PACandidate",
-          entityId: candidateId,
-          previousValue: candidate.status,
-          newValue: data.status ?? candidate.status,
-          isDemo: Boolean(user.isDemo),
+      await recordEntityVersion(tx, {
+        entityType: "CANDIDATE_NOTES",
+        entityId: candidateId,
+        paCaseId: candidate.convertedToCaseId,
+        previousContent: {
+          sourceCenter: candidate.sourceCenter,
+          notes: candidate.notes ?? "",
+          status: candidate.status,
+          gender: candidate.gender,
+          ageRange: candidate.ageRange,
         },
+        newContent: {
+          sourceCenter,
+          notes,
+          status: data.status ?? candidate.status,
+          gender: candidate.gender,
+          ageRange: candidate.ageRange,
+        },
+        editedByUserId: user.id,
+        editedByRole: user.role,
+        isDemo: Boolean(user.isDemo),
+      });
+
+      await recordAudit(tx, {
+        userId: user.id,
+        role: user.role,
+        action: "UPDATE_CANDIDATE",
+        entityType: "PACandidate",
+        entityId: candidateId,
+        previousValue: candidate.status,
+        newValue: data.status ?? candidate.status,
+        isDemo: Boolean(user.isDemo),
       });
     });
   } catch (err: any) {
@@ -718,17 +643,15 @@ export async function updateCandidateStatusAction(
     if (updated.count === 0) {
       return { ok: false, message: "Ya tiene PER asignado; el estado se administra desde el caso." };
     }
-    await prisma.auditLog.create({
-      data: {
-        userId: user.id,
-        role: user.role,
-        action: "UPDATE_CANDIDATE_STATUS",
-        entityType: "PACandidate",
-        entityId: candidateId,
-        previousValue: candidate.status,
-        newValue: status,
-        isDemo: Boolean(user.isDemo),
-      },
+    await recordAudit(prisma, {
+      userId: user.id,
+      role: user.role,
+      action: "UPDATE_CANDIDATE_STATUS",
+      entityType: "PACandidate",
+      entityId: candidateId,
+      previousValue: candidate.status,
+      newValue: status,
+      isDemo: Boolean(user.isDemo),
     });
   } catch (err) {
     console.error("Error updating candidate status:", err);

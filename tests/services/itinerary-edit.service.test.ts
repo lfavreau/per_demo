@@ -163,7 +163,7 @@ describe("itinerary.service — editar una actividad ya enviada o validada", () 
 
     const after = await prisma.task.findUniqueOrThrow({ where: { id: task.id } });
     expect(after.status).toBe("ENVIADA");
-    expect(after.googleUrl).toBeNull(); // la nota del historial no se cuela como enlace entregado
+    expect(after.externalUrl).toBeNull(); // la nota del historial no se cuela como enlace entregado
 
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityId: task.id, action: "EDIT_ITINERARY_STEP" } });
     expect(JSON.parse(audit.newValue!).changedFields).toEqual(["motivations"]);

@@ -61,10 +61,12 @@ async function main() {
   // 1. Clear database in reverse dependency order
   console.log("Clearing existing data...");
   await prisma.setting.deleteMany();
+  await prisma.authAccessLog.deleteMany();
+  await prisma.readAccessLog.deleteMany();
+  await prisma.entityVersionHistory.deleteMany();
+  await prisma.deletedRecordArchive.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.pushSubscription.deleteMany();
-  await prisma.calendarEventRef.deleteMany();
-  await prisma.driveFileRef.deleteMany();
   await prisma.alert.deleteMany();
   await prisma.feedback.deleteMany();
   await prisma.supervision.deleteMany();
@@ -77,9 +79,6 @@ async function main() {
   await prisma.caseStatusHistory.deleteMany();
   await prisma.caseStageHistory.deleteMany();
   await prisma.documentRecord.deleteMany();
-  await prisma.networkActivation.deleteMany();
-  await prisma.networkDevice.deleteMany();
-  await prisma.phase5Record.deleteMany();
   await prisma.reportSnapshot.deleteMany();
   await prisma.contactAttempt.deleteMany();
   await prisma.pACase.deleteMany();
@@ -556,87 +555,6 @@ async function main() {
         });
       }
     }
-  }
-
-  // 9. Seed Network Devices, Activations, and Phase 5 Records
-  console.log("Seeding Network Devices & Phase 5 Records...");
-  for (const reg of regions) {
-    const device1 = await prisma.networkDevice.create({
-      data: {
-        regionId: reg.name,
-        name: `COSAM ${reg.name} Centro`,
-        type: "Salud",
-        contactPerson: "Dr. Roberto Silva",
-        isDemo: true,
-      },
-    });
-
-    const device2 = await prisma.networkDevice.create({
-      data: {
-        regionId: reg.name,
-        name: `OMIL Municipalidad de ${reg.name}`,
-        type: "Empleo",
-        contactPerson: "María Paz Contreras",
-        isDemo: true,
-      },
-    });
-
-    const device3 = await prisma.networkDevice.create({
-      data: {
-        regionId: reg.name,
-        name: `Centro de Educación de Adultos ${reg.name}`,
-        type: "Educación",
-        contactPerson: "Prof. Arturo Vidal",
-        isDemo: true,
-      },
-    });
-
-    const cases = await prisma.pACase.findMany({ where: { regionId: reg.name } });
-    if (cases.length > 0) {
-      await prisma.networkActivation.create({
-        data: {
-          networkDeviceId: device1.id,
-          caseId: cases[0].id,
-          description: "Derivación para evaluación psiquiátrica complementaria",
-          isDemo: true,
-        },
-      });
-
-      if (cases.length > 1) {
-        await prisma.networkActivation.create({
-          data: {
-            networkDeviceId: device2.id,
-            caseId: cases[1].id,
-            description: "Vinculación a programa de intermediación laboral",
-            isDemo: true,
-          },
-        });
-      }
-    }
-
-    await prisma.phase5Record.create({
-      data: {
-        regionId: reg.name,
-        type: "FOCUS_GROUP",
-        date: new Date("2026-06-10"),
-        participantsCount: 8,
-        driveUrl: "https://ejemplo.cl/actas/focus-group-1",
-        notes: "Evaluación final de pilotaje PER con la participación de 8 usuarios del programa.",
-        isDemo: true,
-      },
-    });
-
-    await prisma.phase5Record.create({
-      data: {
-        regionId: reg.name,
-        type: "REUNION_EQUIPO",
-        date: new Date("2026-06-12"),
-        participantsCount: 4,
-        driveUrl: "https://ejemplo.cl/actas/reunion-equipo-1",
-        notes: "Reunión de balance del equipo y planificación de egresos del período.",
-        isDemo: true,
-      },
-    });
   }
 
   // 10. Seed Supervisions

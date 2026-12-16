@@ -26,8 +26,7 @@
    - [7.2 Registro de ingresos de nuevas personas](#72-registro-de-ingresos-de-nuevas-personas)
    - [7.3 Bandeja de Validación (Registros de Acompañamiento e hitos)](#73-bandeja-de-validación-registros-de-acompañamiento-e-hitos)
    - [7.4 Dotación PER y supervisiones](#74-dotación-per-y-supervisiones)
-   - [7.5 Redes e integración social](#75-redes-e-integración-social)
-   - [7.6 Alertas automáticas y apoyo metodológico](#76-alertas-automáticas-y-apoyo-metodológico)
+   - [7.5 Alertas automáticas y apoyo metodológico](#75-alertas-automáticas-y-apoyo-metodológico)
 8. [Guía para el Administrador Nacional](#8-guía-para-el-administrador-nacional)
 9. [Conceptos clave del programa PER](#9-conceptos-clave-del-programa-per)
 10. [Preguntas frecuentes](#10-preguntas-frecuentes)
@@ -139,7 +138,6 @@ Si eres coordinador o administrador, verás un botón de **tres líneas horizont
 - 📊 Casos
 - ✓ Validación (Registros de Acompañamiento e hitos del itinerario, en una sola bandeja)
 - 🏥 Supervisiones
-- 🌐 Redes
 
 Para cerrar el menú, toca la **X** o toca fuera del panel.
 
@@ -281,7 +279,7 @@ Si una persona acompañada abandona el programa:
 
 1. Abre el caso correspondiente.
 2. Presiona **"🚪 Registrar Retiro o Deserción"**: se abre una ventana.
-3. Dentro, **"📋 Iniciar Formulario de Abandono"**. Es un formulario de la propia app (fecha, motivo y observaciones), no un documento de Google. Al iniciarlo, el PER ve un aviso con un botón para completarlo, y solo mientras el retiro esté iniciado.
+3. Dentro, **"📋 Iniciar Formulario de Abandono"**. Es un formulario propio de la app (fecha, motivo y observaciones). Al iniciarlo, el PER ve un aviso con un botón para completarlo, y solo mientras el retiro esté iniciado.
 4. Cuando el PER lo envía, lo **validas o devuelves** desde la misma ventana. Una vez validado, eliges *Retiro voluntario* o *Deserción* y lo registras.
 
 **¿Lo iniciaste por error?** Abre la misma ventana (ahora el botón dice "🚪 Retiro en proceso — ver o cancelar") y presiona **"↩️ Cancelar retiro"**. Se borra el formulario, el caso queda como estaba y se avisa al PER. Solo se puede mientras el retiro no esté registrado.
@@ -380,30 +378,7 @@ En el formulario de la derecha puedes registrar una nueva supervisión:
 
 ---
 
-### 7.5 Redes e integración social
-
-**Ubicación en el menú**: 🌐 Redes0
-
-Esta sección maneja tres cosas distintas:
-
-#### Dispositivos Territoriales
-
-Es un directorio de instituciones y organizaciones de tu territorio que pueden apoyar a las personas acompañadas: CESFAM, OMIL, Fundaciones, ONG, Municipalidades, etc. Puedes registrar nuevos actores con su nombre, tipo, persona de contacto y datos.
-
-#### Activaciones de Red (Derivaciones)
-
-Cuando una persona acompañada necesita apoyo de una de estas instituciones, aquí registras la derivación:
-- A qué caso corresponde.
-- A qué dispositivo territorial fue derivada.
-- La fecha y las observaciones.
-
-#### Actividades de Reflexión Operativa (Fase 5)
-
-Aquí se registran las actividades grupales del equipo: reuniones de equipo, focus groups, open spaces, etc. Incluye el tipo de actividad, la fecha, la cantidad de participantes y las notas.
-
----
-
-### 7.6 Alertas automáticas y apoyo metodológico
+### 7.5 Alertas automáticas y apoyo metodológico
 
 **Ubicación**: Panel Principal (Resumen Regional), sección *"Casos que Requieren Apoyo Metodológico"*.
 
@@ -434,10 +409,6 @@ Aquí creas y administras las cuentas de los acompañantes PER.
 - **Eliminar**: Si el PER tiene casos asociados, el sistema **no te deja eliminarlo** (para no dejar casos sin dueño) — desactívalo en su lugar. Si no tiene casos, te pide la contraseña de administrador y lo elimina de forma permanente.
 
 > Editar, eliminar y los cambios de estado quedan siempre registrados en la Bitácora de Auditoría.
-
-### Catálogo Nacional de Redes (`/admin/redes`)
-
-Vista de solo lectura con todos los dispositivos territoriales que cada coordinación regional ha registrado, filtrable por región. Sirve de referencia para reportes SENDA y dirección — el alta de un dispositivo se hace desde la Coordinación Regional correspondiente, no desde aquí.
 
 ### Consola de KPIs y Reportes (`/admin/reportes`)
 

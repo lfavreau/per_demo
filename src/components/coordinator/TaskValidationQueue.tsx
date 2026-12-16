@@ -10,7 +10,7 @@ export interface PendingTaskView {
   title: string;
   description: string | null;
   contentJson: string | null;
-  googleUrl: string | null;
+  externalUrl: string | null;
   paCase: { code: string; alias?: string | null } | null;
   assignedTo: { name: string };
   instrument: { activityKey: string | null; submissionMode: string } | null;
@@ -117,9 +117,9 @@ export default function TaskValidationQueue({ pendingTasks }: TaskValidationQueu
             </div>
 
             <div className="p-6 overflow-y-auto space-y-3 text-xs text-slate-700">
-              {selectedTask.instrument?.submissionMode === "EXTERNAL_LINK" && selectedTask.googleUrl ? (
+              {selectedTask.instrument?.submissionMode === "EXTERNAL_LINK" && selectedTask.externalUrl ? (
                 <a
-                  href={selectedTask.googleUrl}
+                  href={selectedTask.externalUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="text-blue-700 hover:underline font-bold text-[11px]"

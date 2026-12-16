@@ -111,7 +111,6 @@ async function main() {
     `DELETE FROM SessionLog WHERE paCaseId IN (${ids})`,
     `DELETE FROM Alert WHERE paCaseId IN (${ids}) OR taskId IN ${taskIds}`,
     `DELETE FROM DocumentRecord WHERE caseId IN (${ids})`,
-    `DELETE FROM NetworkActivation WHERE caseId IN (${ids})`,
     `DELETE FROM Task WHERE paCaseId IN (${ids})`,
     `DELETE FROM IAPRecord WHERE paCaseId IN (${ids})`,
     `DELETE FROM CaseStatusHistory WHERE paCaseId IN (${ids})`,

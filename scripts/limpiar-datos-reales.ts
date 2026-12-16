@@ -9,7 +9,7 @@
  *  - El catálogo (Instrument) y la configuración (Setting).
  *
  * Qué se borra: PER reales (usuario + perfil), y todo lo que cuelga de datos reales — casos,
- * candidatas, tareas, bitácoras, supervisiones, alertas, documentos, redes, notificaciones,
+ * candidatas, tareas, bitácoras, supervisiones, alertas, documentos, notificaciones,
  * auditoría, snapshots de reportes, etc.
  *
  * Uso (por defecto SIMULA y no toca nada):
@@ -58,7 +58,6 @@ const REAL_PROFILES = `(SELECT id FROM PERProfile WHERE userId IN ${REAL_USERS})
 const REAL_CASES = `(SELECT id FROM PACase WHERE isDemo = 0)`;
 const REAL_TASKS = `(SELECT id FROM Task WHERE isDemo = 0 OR paCaseId IN ${REAL_CASES} OR assignedToUserId IN ${REAL_USERS} OR assignedByUserId IN ${REAL_USERS})`;
 const REAL_SESSIONS = `(SELECT id FROM SessionLog WHERE isDemo = 0 OR paCaseId IN ${REAL_CASES} OR perId IN ${REAL_USERS})`;
-const REAL_DEVICES = `(SELECT id FROM NetworkDevice WHERE isDemo = 0)`;
 const REAL_IAP = `(SELECT id FROM IAPRecord WHERE paCaseId IN ${REAL_CASES})`;
 
 // [tabla, condición] en orden de borrado (hijos primero).
@@ -76,20 +75,19 @@ const STEPS: Array<[string, string]> = [
     `isDemo = 0 OR paCaseId IN ${REAL_CASES} OR perId IN ${REAL_PROFILES} OR perId IN ${REAL_USERS} OR taskId IN ${REAL_TASKS}`,
   ],
   ["DocumentRecord", `isDemo = 0 OR caseId IN ${REAL_CASES} OR uploadedByUserId IN ${REAL_USERS}`],
-  ["NetworkActivation", `isDemo = 0 OR caseId IN ${REAL_CASES} OR networkDeviceId IN ${REAL_DEVICES}`],
-  ["Phase5Record", `isDemo = 0`],
-  ["NetworkDevice", `isDemo = 0`],
   ["Task", `id IN ${REAL_TASKS}`],
   ["IAPRecord", `paCaseId IN ${REAL_CASES}`],
   ["CaseStatusHistory", `paCaseId IN ${REAL_CASES}`],
   ["ContactAttempt", `paCaseId IN ${REAL_CASES}`],
   ["CaseStageHistory", `paCaseId IN ${REAL_CASES}`],
-  ["DriveFileRef", `uploadedByUserId IN ${REAL_USERS} OR entityId IN ${REAL_CASES}`],
-  ["CalendarEventRef", `paCaseId IN ${REAL_CASES} OR perId IN ${REAL_PROFILES} OR perId IN ${REAL_USERS}`],
   ["Supervision", `isDemo = 0 OR perId IN ${REAL_PROFILES} OR perId IN ${REAL_USERS}`],
   ["TrainingRecord", `perId IN ${REAL_PROFILES}`],
   ["ReportSnapshot", `isDemo = 0`],
   ["Notification", `isDemo = 0 OR userId IN ${REAL_USERS}`],
+  ["AuthAccessLog", `isDemo = 0 OR userId IN ${REAL_USERS}`],
+  ["ReadAccessLog", `isDemo = 0 OR userId IN ${REAL_USERS}`],
+  ["EntityVersionHistory", `isDemo = 0 OR editedByUserId IN ${REAL_USERS}`],
+  ["DeletedRecordArchive", `isDemo = 0 OR deletedByUserId IN ${REAL_USERS}`],
   ["AuditLog", `isDemo = 0 OR userId IN ${REAL_USERS}`],
   ["PushSubscription", `userId IN ${REAL_USERS}`],
   ["PACase", `isDemo = 0`],

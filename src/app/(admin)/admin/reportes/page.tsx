@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { freezeSnapshotAction } from "@/app/actions/coordinator";
 import { computeKpis } from "@/server/services/reports.service";
 import { mapDomainToLabel } from "@/lib/nomenclatures";
+import { recordReadAccess } from "@/server/services/audit.service";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,15 @@ export default async function AdminReportesPage({ searchParams }: { searchParams
   ];
 
   const activePeriod = periods.find(p => p.key === selectedPeriod) || periods[0];
+
+  await recordReadAccess({
+    userId: user.id,
+    role: user.role,
+    resourceType: "REPORTS_VIEW",
+    resourceId: selectedPeriod,
+    regionId: selectedRegion,
+    isDemo,
+  });
   const cutOffDate = activePeriod.dateStr ? new Date(activePeriod.dateStr) : null;
   const dateFilter = cutOffDate ? { lte: cutOffDate } : undefined;
 
@@ -70,7 +80,6 @@ export default async function AdminReportesPage({ searchParams }: { searchParams
   if (!data) {
     let allCases: any[] = [];
     let supervisions: any[] = [];
-    let activations: any[] = [];
 
     try {
       const rawCases = await prisma.pACase.findMany({
@@ -122,23 +131,7 @@ export default async function AdminReportesPage({ searchParams }: { searchParams
       console.error("Error fetching supervisions in reportes:", e);
     }
 
-    try {
-      const rawActivations = await prisma.networkActivation.findMany({
-        where: {
-          date: dateFilter,
-        },
-        include: {
-          networkDevice: true,
-        },
-      });
-      activations = rawActivations.filter(
-        (a) => Boolean(a.isDemo) === isDemo && (!selectedRegion || a.networkDevice?.regionId === selectedRegion)
-      );
-    } catch (e) {
-      console.error("Error fetching activations in reportes:", e);
-    }
-
-    data = computeKpis({ cases: allCases, supervisions, activations });
+    data = computeKpis({ cases: allCases, supervisions });
   }
 
   // Destructure computed variables for display
@@ -182,7 +175,6 @@ export default async function AdminReportesPage({ searchParams }: { searchParams
     closedCount: closedCountVal,
     closedWithSatisfaction: closedWithSatisfactionVal,
     satisfactionPercent: satisfactionPercentVal,
-    networkDevices: networkDevicesVal,
     generalCsvContent: generalCsvContentVal,
   } = data;
 
@@ -499,34 +491,6 @@ export default async function AdminReportesPage({ searchParams }: { searchParams
               </div>
               <p className="text-[10px] text-slate-400 italic">
                 Respalda el acompañamiento profesional y cuidado de los equipos PER en terreno.
-              </p>
-            </div>
-
-            {/* Gestión de redes */}
-            <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-sm space-y-4 lg:col-span-2">
-              <div className="border-b border-slate-100 pb-2">
-                <h4 className="font-bold text-slate-900 text-sm">Gestión de Redes y Dispositivos Activados</h4>
-              </div>
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 font-semibold text-slate-500">
-                    <th className="py-2">Tipo de Dispositivo</th>
-                    <th className="py-2">Nombre Red Municipal / Salud / Comunitaria</th>
-                    <th className="py-2 text-center">Activados</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {networkDevicesVal.map((nd: any) => (
-                    <tr key={nd.type} className="border-b border-slate-100 hover:bg-slate-50 transition">
-                      <td className="py-2 font-medium text-slate-700">{nd.type}</td>
-                      <td className="py-2 text-slate-500">{nd.name}</td>
-                      <td className="py-2 text-center font-bold text-slate-900">{nd.activatedCount}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="text-[10px] text-slate-400 italic">
-                Refleja la integración social efectiva conectando participantes con salud, empleo y vivienda.
               </p>
             </div>
 

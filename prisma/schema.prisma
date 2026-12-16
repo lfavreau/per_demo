@@ -24,6 +24,8 @@ model User {
   createdTasks       Task[]           @relation("AssignedBy")
   createdInstruments Instrument[]
   auditLogs          AuditLog[]
+  authAccessLogs     AuthAccessLog[]
+  candidatesCreated  PACandidate[]    @relation("CandidatesCreated")
   documentRecords    DocumentRecord[]
   notifications      Notification[]
 }
@@ -42,7 +44,6 @@ model PERProfile {
   ethicsCodeStatus    String           @default("PENDIENTE") // "PENDIENTE", "FIRMADO", "VALIDADO"
   gender              String?
   inductionCompleted  Boolean          @default(false)
-  driveFolderId       String?
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
   cases               PACase[]
@@ -55,7 +56,6 @@ model PACandidate {
   sourceCenter                   String?
   status                         String    // "DERIVADA", "CONTACTADA", "PREINSCRITA", "ENTREVISTADA", "ADMISIBLE", "NO_ADMISIBLE", "SELECCIONADA", "EN_ESPERA", "DESCARTADA"
   preRegistrationFormResponseRef String?
-  interviewDriveFileId           String?
   notes                          String?
   convertedToCaseId              String?
   gender                         String?
@@ -63,6 +63,8 @@ model PACandidate {
   ageRange                       String?
   educationLevel                 String?
   employmentStatus               String?
+  createdByUserId                String?
+  createdBy                      User?     @relation("CandidatesCreated", fields: [createdByUserId], references: [id], onDelete: SetNull)
   isDemo                         Boolean   @default(false)
   createdAt                      DateTime  @default(now())
   updatedAt                      DateTime  @updatedAt
@@ -83,7 +85,6 @@ model PACase {
   status                      String              // "REGISTRADA", "VINCULACION", "CONEXION", "FINALIZACION", "EGRESO", "RETIRO_VOLUNTARIO", "DESERCION", "SUSPENDIDA"
   matchStatus                 String              @default("PROPUESTO") // "PROPUESTO", "VALIDADO", "FORMALIZADO"
   matchRationale              String?
-  actaPrimerEncuentroDriveId  String?
   intensityLevel              String?             // "BASICO", "INTERMEDIO", "INTENSIVO"
   genderSelfId                String?
   birthDate                   DateTime?
@@ -97,14 +98,6 @@ model PACase {
   exAnteTaskId                String?
   exPostTaskId                String?
   satisfactionTaskId          String?
-  driveFolderId               String?
-  driveFolderRegionId         String?
-  driveFolderPerId            String?
-  driveFolderCaseId           String?
-  driveFolderVinculacionId    String?
-  driveFolderConexionId       String?
-  driveFolderFinalizacionId   String?
-  driveFolderValidadosId      String?
   notes                       String?
   isDemo                      Boolean             @default(false)
   createdAt                   DateTime            @default(now())
@@ -116,7 +109,6 @@ model PACase {
   iapRecords                  IAPRecord[]
   sessionLogs                 SessionLog[]
   documentRecords             DocumentRecord[]
-  networkActivations          NetworkActivation[]
 
   @@unique([code, isDemo])
 }
@@ -147,9 +139,8 @@ model Instrument {
   id                 String           @id @default(cuid())
   name               String
   description        String?
-  type               String           // "GOOGLE_FORM", "GOOGLE_DOC", "GOOGLE_SHEET", "DRIVE_FILE", "DRIVE_FOLDER", "CALENDAR_EVENT", "MANUAL_TASK"
-  googleResourceId   String?
-  googleUrl          String?
+  type               String           // "EXTERNAL_FORM", "EXTERNAL_DOC", "MANUAL_TASK"
+  externalUrl        String?
   phaseId            String
   stageId            String?          // "VINCULACION" | "CONEXION" | "FINALIZACION" | null (fuera del itinerario de caso)
   order              Int              @default(0) // orden dentro de stageId
@@ -196,10 +187,8 @@ model Task {
   dueDate          DateTime?
   status           String      @default("PENDIENTE") // "PENDIENTE", "EN_CURSO", "ENVIADA", "EN_REVISION", "VALIDADA", "DEVUELTA", "ATRASADA", "CANCELADA", "NO_APLICA"
   priority         String      @default("MEDIA") // "BAJA", "MEDIA", "ALTA", "CRITICA"
-  googleUrl        String?
-  driveFileId      String?
+  externalUrl      String?
   formResponseRef  String?
-  calendarEventId  String?
   contentJson      String?     // payload JSON de formularios nativos del itinerario (submissionMode NATIVE_FORM)
   iterationNumber  Int         @default(1) // soporta reformulaciones (ej. Reformular Actividad 4) como nueva iteración del mismo instrumento
   isDemo           Boolean     @default(false)
@@ -232,10 +221,8 @@ model IAPRecord {
   perFirstReflection     String?
   motivations            String?
   expectations           String?
-  backgroundNotesDriveId String?
   jointEvaluation        String?
   perFinalReflection     String?
-  driveDocId             String?
   createdAt              DateTime       @default(now())
   updatedAt              DateTime       @updatedAt
   domainMaps             IAPDomainMap[]
@@ -307,14 +294,12 @@ model Supervision {
   perId                  String
   regionId               String
   date                   DateTime
-  calendarEventId        String?
-  modality               String   // "PRESENCIAL", "MEET", "TELEFONICA", "OTRA"
+  modality               String   // "PRESENCIAL", "VIDEOLLAMADA", "MEET", "TELEFONICA", "OTRA"
   status                 String   // "AGENDADA", "REALIZADA", "NO_REALIZADA", "REAGENDADA"
   durationMinutes        Int      @default(60)
   casesReviewedSerialized String   // JSON string of PA case codes
   agreements             String?
   observations           String?
-  driveActaId            String?
   isDemo                 Boolean  @default(false)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
@@ -358,32 +343,7 @@ model TrainingRecord {
   type            String     // "INDUCCION", "FORMACION", "MENTORIA_360", "EVALUACION"
   date            DateTime
   status          String     // "PENDIENTE", "REALIZADA", "EVALUADA"
-  evidenceDriveId String?
   score           Float?
-}
-
-model DriveFileRef {
-  id               String   @id @default(cuid())
-  driveFileId      String
-  driveFolderId    String?
-  name             String
-  mimeType         String
-  entityType       String
-  entityId         String
-  uploadedByUserId String
-  version          String?
-  createdAt        DateTime @default(now())
-}
-
-model CalendarEventRef {
-  id              String   @id @default(cuid())
-  calendarEventId String
-  type            String
-  regionId        String?
-  perId           String?
-  paCaseId        String?
-  outcome         String?  // "REALIZADA", "NO_REALIZADA", "REAGENDADA"
-  createdAt       DateTime @default(now())
 }
 
 model PushSubscription {
@@ -408,8 +368,91 @@ model AuditLog {
   newValue      String?
   reason        String?
   ip            String?
+  userAgent     String?
+  deviceSummary String?
   isDemo        Boolean  @default(false)
   timestamp     DateTime @default(now())
+
+  @@index([isDemo, timestamp])
+  @@index([entityType, entityId])
+}
+
+model AuthAccessLog {
+  id             String   @id @default(cuid())
+  eventType      String   // "LOGIN_SUCCESS", "LOGIN_FAILED", "LOGOUT"
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  emailAttempted String?  // identificador ingresado (nunca contraseña)
+  role           String?
+  failureReason  String?  // "email_not_found", "invalid_password", "user_inactive", "missing_password", "demo_not_allowed", "account_is_demo_only"
+  ip             String?
+  userAgent      String?
+  deviceSummary  String?
+  isDemo         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([isDemo, createdAt])
+  @@index([userId, createdAt])
+  @@index([eventType, createdAt])
+}
+
+model DeletedRecordArchive {
+  id                String   @id @default(cuid())
+  entityType        String   // "PACandidate", "PACase", "User"
+  entityId          String
+  entityCode        String?  // ej. "PA-MET-014" o email/username si es PER
+  regionId          String?
+  deletedByUserId   String
+  deletedByRole     String
+  reason            String?
+  relatedCountsJson String   // ej. {"cases":1,"tasks":6,"sessions":2,"iaps":1}
+  snapshotJson      String   // volcado JSON completo de la entidad y sus registros hijos antes del DELETE
+  ip                String?
+  deviceSummary     String?
+  isDemo            Boolean  @default(false)
+  deletedAt         DateTime @default(now())
+
+  @@index([isDemo, deletedAt])
+  @@index([entityType, entityId])
+  @@index([regionId, deletedAt])
+}
+
+model EntityVersionHistory {
+  id                  String   @id @default(cuid())
+  entityType          String   // "TASK_FORM", "SESSION_LOG", "CANDIDATE_NOTES", "CASE_NOTES"
+  entityId            String
+  paCaseId            String?
+  versionNumber       Int      // 1, 2, 3... correlativo por (entityType, entityId)
+  previousContentJson String   // estado completo ANTES de sobrescribir
+  newContentJson      String   // estado completo DESPUÉS de sobrescribir
+  changedFieldsJson   String?  // lista de claves modificadas, ej. ["objetivo", "plazo"]
+  editedByUserId      String
+  editedByRole        String
+  reason              String?
+  ip                  String?
+  deviceSummary       String?
+  isDemo              Boolean  @default(false)
+  createdAt           DateTime @default(now())
+
+  @@index([entityType, entityId, versionNumber])
+  @@index([paCaseId, createdAt])
+  @@index([isDemo, createdAt])
+}
+
+model ReadAccessLog {
+  id            String   @id @default(cuid())
+  userId        String
+  role          String
+  resourceType  String   // "CASE_DETAIL", "CANDIDATES_VIEW", "REPORTS_VIEW", "AUDIT_VIEW", "EXPORT_CSV"
+  resourceId    String?  // ej. paCaseId o código de reporte
+  regionId      String?
+  ip            String?
+  deviceSummary String?
+  isDemo        Boolean  @default(false)
+  accessedAt    DateTime @default(now())
+
+  @@index([isDemo, accessedAt])
+  @@index([userId, resourceType, resourceId, accessedAt])
 }
 
 model Setting {
@@ -435,7 +478,6 @@ model DocumentRecord {
   instrument         Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
   instrumentVersion  String
   fileId             String
-  revisionId         String?    // revisión real de Drive; null si el servicio avanzado Drive no la entregó
   fileName           String
   fileUrl            String?
   uploadedByUserId   String
@@ -443,10 +485,6 @@ model DocumentRecord {
   stage              String     // "VINCULACION", "CONEXION", "FINALIZACION"
   status             String     // "ENVIADA", "VALIDADA", "DEVUELTA"
   isFinalVigente     Boolean    @default(false)
-  driveFolderId      String?
-  // Documentos generados por la app (submissionMode NATIVE_FORM): el hash del payload
-  // renderizado decide si el archivo en Drive quedó desactualizado respecto de la base.
-  // Nulos en documentos subidos por fuera (Encuesta, Acta), que la app no regenera.
   origin             String     @default("EXTERNAL") // "EXTERNAL" | "GENERATED"
   contentHash        String?
   lastSyncedAt       DateTime?
@@ -465,43 +503,6 @@ model ReportSnapshot {
   kpisJson    String
   isDemo      Boolean  @default(false)
   createdAt   DateTime @default(now())
-}
-
-model NetworkDevice {
-  id             String              @id @default(cuid())
-  regionId       String
-  name           String
-  type           String              // "Salud", "Empleo", "Vivienda", "Educación", "Otro"
-  contactPerson  String?
-  status         String              @default("ACTIVO")
-  isDemo         Boolean             @default(false)
-  createdAt      DateTime            @default(now())
-  activations    NetworkActivation[]
-}
-
-model NetworkActivation {
-  id              String        @id @default(cuid())
-  networkDeviceId String
-  networkDevice   NetworkDevice @relation(fields: [networkDeviceId], references: [id], onDelete: Cascade)
-  caseId          String?
-  paCase          PACase?       @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  date            DateTime      @default(now())
-  description     String?
-  driveDocId      String?
-  isDemo          Boolean       @default(false)
-  createdAt       DateTime      @default(now())
-}
-
-model Phase5Record {
-  id                String   @id @default(cuid())
-  type              String   // "FOCUS_GROUP", "REUNION_EQUIPO"
-  regionId          String
-  date              DateTime
-  participantsCount Int
-  driveUrl          String
-  notes             String?
-  isDemo            Boolean  @default(false)
-  createdAt         DateTime @default(now())
 }
 
 model Notification {

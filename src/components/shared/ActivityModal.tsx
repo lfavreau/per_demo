@@ -258,8 +258,8 @@ export default function ActivityModal({ mode, caseId, item, startEditing = false
                 </p>
               )}
               <div className="space-y-2">
-                {item.submissionMode === "EXTERNAL_LINK" && item.googleUrl ? (
-                  <a href={item.googleUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline font-bold">
+                {item.submissionMode === "EXTERNAL_LINK" && item.externalUrl ? (
+                  <a href={item.externalUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline font-bold">
                     Abrir enlace enviado ↗
                   </a>
                 ) : (

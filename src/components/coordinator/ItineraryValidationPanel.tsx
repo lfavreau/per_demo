@@ -19,7 +19,7 @@ export interface ItineraryStepStateView {
   taskId?: string;
   status?: string;
   contentJson?: string | null;
-  googleUrl?: string | null;
+  externalUrl?: string | null;
   submissionMode: "EXTERNAL_LINK" | "NATIVE_FORM";
   optional: boolean;
 }
@@ -225,9 +225,9 @@ export default function ItineraryValidationPanel({ caseId, stageLabel, stageKey,
             </div>
 
             <div className="p-6 overflow-y-auto space-y-3 text-xs text-slate-700">
-              {current.submissionMode === "EXTERNAL_LINK" && current.googleUrl ? (
+              {current.submissionMode === "EXTERNAL_LINK" && current.externalUrl ? (
                 <a
-                  href={current.googleUrl}
+                  href={current.externalUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="text-blue-700 hover:underline font-bold text-[11px]"

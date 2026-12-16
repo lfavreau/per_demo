@@ -54,7 +54,7 @@ describe("demo-history.service — historia de los casos demo", () => {
     const history = await getCaseActivityHistory(demoCase.id, true);
     expect(history).toHaveLength(9);
     expect(history.every((h) => h.status === "VALIDADA")).toBe(true);
-    expect(history.find((h) => h.activityKey === "ENCUESTA_SATISFACCION")?.googleUrl).toMatch(/^https:\/\//);
+    expect(history.find((h) => h.activityKey === "ENCUESTA_SATISFACCION")?.externalUrl).toMatch(/^https:\/\//);
     expect((await prisma.iAPRecord.findFirstOrThrow({ where: { paCaseId: demoCase.id } })).status).toBe("FINALIZADO");
   });
 
