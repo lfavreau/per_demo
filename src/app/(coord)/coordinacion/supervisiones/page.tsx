@@ -54,13 +54,15 @@ export default async function CoordinatorSupervisionesPage({
     const latestSup = perSups[0];
     const lastDate = latestSup ? new Date(latestSup.date) : null;
     
-    let daysSinceLast = 999;
-    if (lastDate) {
-      daysSinceLast = Math.floor((now.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
-    }
-    
-    let alertStatus: "RED" | "YELLOW" | "GREEN" = "GREEN";
-    if (daysSinceLast >= SUPERVISION_ALERT_DAYS.RED) {
+    // Sin ninguna supervisión registrada no hay días que contar: no se inventa un número (antes se mostraba 999).
+    const daysSinceLast: number | null = lastDate
+      ? Math.floor((now.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24))
+      : null;
+
+    let alertStatus: "NONE" | "RED" | "YELLOW" | "GREEN" = "GREEN";
+    if (daysSinceLast === null) {
+      alertStatus = "NONE";
+    } else if (daysSinceLast >= SUPERVISION_ALERT_DAYS.RED) {
       alertStatus = "RED";
     } else if (daysSinceLast >= SUPERVISION_ALERT_DAYS.YELLOW) {
       alertStatus = "YELLOW";
@@ -165,7 +167,11 @@ export default async function CoordinatorSupervisionesPage({
                       </div>
 
                       {/* Compliance Alert Indicator */}
-                      {alertStatus === "RED" ? (
+                      {alertStatus === "NONE" ? (
+                        <div className="p-2 bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-[9px] font-bold text-center">
+                          ⏳ SIN SUPERVISIONES REGISTRADAS — registra la primera en el formulario de abajo
+                        </div>
+                      ) : alertStatus === "RED" ? (
                         <div className="p-2 bg-red-100/70 text-red-900 border border-red-200 rounded-lg text-[9px] font-bold text-center">
                           🔴 CRÍTICO: Más de {SUPERVISION_ALERT_DAYS.RED} días sin supervisión ({daysSinceLast} días)
                         </div>
