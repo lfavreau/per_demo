@@ -145,6 +145,16 @@ export default async function PERCaseStagePage({
           </div>
         )}
 
+        {paCase.status === "SUSPENDIDA" && (
+          <div className="p-4 bg-slate-100 border border-slate-300 rounded-2xl text-xs">
+            <p className="font-bold text-slate-800">⏸️ Caso suspendido por coordinación</p>
+            <p className="text-slate-600 mt-0.5">
+              Está en pausa: no se registran bitácoras ni actividades hasta que coordinación lo retome. Puedes revisar el historial.
+            </p>
+          </div>
+        )}
+
+        {paCase.status !== "SUSPENDIDA" && (
         <div className={isCaseHighlighted ? "rounded-2xl animate-highlight" : undefined}>
           <StageItineraryBoard
             caseId={paCase.id}
@@ -156,10 +166,11 @@ export default async function PERCaseStagePage({
             domainPriorities={domainPriorities}
           />
         </div>
+        )}
 
         <ActivityHistoryViewer mode="PER" caseId={paCase.id} items={history} domainPriorities={domainPriorities} />
 
-        {state.continuousStep && (
+        {state.continuousStep && paCase.status !== "SUSPENDIDA" && (
           <div className="space-y-4">
             <div className="p-4 bg-card border border-border rounded-2xl shadow-sm">
               <h4 className="text-xs font-bold text-slate-500">

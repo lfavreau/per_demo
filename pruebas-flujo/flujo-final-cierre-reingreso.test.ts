@@ -25,6 +25,7 @@ import {
   enviarYValidar,
   errorDe,
   estadoTarea,
+  eventos,
   fd,
   nuevoCaso,
   redir,
@@ -339,5 +340,62 @@ describe("S. Alertas del panel de coordinación: por caso, 7 días, una nota cie
     expect(await prisma.alert.count({ where: { paCaseId: K.sol, type: "CASO_SIN_SESION", status: "ABIERTA" } })).toBe(0);
     // La actividad sigue vencida y ya pasó la semana desde la nota: esa sí vuelve.
     expect(await prisma.alert.count({ where: { paCaseId: K.sol, type: "TAREA_ATRASADA", status: "ABIERTA" } })).toBe(1);
+  });
+});
+
+describe("T. Suspender y retomar un caso (pausa temporal)", () => {
+  const hace = (d: number) => new Date(Date.now() - d * 86_400_000);
+
+  test("T01 suspender exige motivo; al suspender se cierran las alertas abiertas", async () => {
+    expect((await caso(K.sol)).status).toBe("VINCULACION");
+    await prisma.alert.create({ data: { type: "CASO_SIN_SESION", severity: "ALTA", regionId: "Tarapacá", paCaseId: K.sol, status: "ABIERTA" } });
+    expect(await transicion(A.coord, K.sol, "SUSPENDIDA", "")).toContain("motivo");
+    await expect(transicion(A.t2, K.sol, "SUSPENDIDA", "x")).rejects.toThrow("No autorizado"); // el PER no puede
+    // Dejamos una actividad vencida (ATRASADA) antes de suspender, para ver cómo vuelve al retomar.
+    const pe = (await tarea(K.sol, "PRIMER_ENCUENTRO_REFLEXION"))!;
+    await prisma.task.update({ where: { id: pe.id }, data: { status: "ATRASADA", dueDate: hace(1) } });
+    expect(await transicion(A.coord, K.sol, "SUSPENDIDA", "hospitalización")).toBeNull();
+    const c = await caso(K.sol);
+    expect(c).toMatchObject({ status: "SUSPENDIDA", stage: "VINCULACION" });
+    expect(await prisma.alert.count({ where: { paCaseId: K.sol, status: "ABIERTA" } })).toBe(0);
+  });
+
+  test("T02 suspendido: el PER no registra bitácoras ni actividades; no se generan alertas", async () => {
+    expect((await bitacora(A.t2, K.sol)) as any).toMatchObject({ error: expect.stringContaining("suspendido") });
+    const pe = (await tarea(K.sol, "PRIMER_ENCUENTRO_REFLEXION"))!;
+    como(A.t2);
+    expect(await itin.submitItineraryStepAction(pe.id, VALORES.PRIMER_ENCUENTRO_REFLEXION)).toMatchObject({
+      error: expect.stringContaining("suspendido"),
+    });
+    await prisma.pACase.update({ where: { id: K.sol }, data: { lastSessionDate: hace(30) } });
+    await checkAllAlertRules(false);
+    expect(await prisma.alert.count({ where: { paCaseId: K.sol, status: "ABIERTA" } })).toBe(0);
+  });
+
+  test("T03 suspendido no avanza ni egresa: primero hay que retomarlo", async () => {
+    expect(await transicion(A.coord, K.sol, "CONEXION", "x", true)).toContain("retómalo");
+    expect(await transicion(A.coord, K.sol, "EGRESO", "x", true)).toContain("retómalo");
+  });
+
+  test("T04 retomar: vuelve a su etapa sin forzar, los plazos se corren y los días sin bitácora cuentan desde hoy", async () => {
+    // La suspensión duró 10 días
+    await prisma.pACase.update({ where: { id: K.sol }, data: { stageEnteredAt: hace(10) } });
+    const pe = (await tarea(K.sol, "PRIMER_ENCUENTRO_REFLEXION"))!;
+    expect(await transicion(A.coord, K.sol, "VINCULACION", "retoma")).toBeNull();
+    expect((await caso(K.sol)).status).toBe("VINCULACION");
+    const t = await prisma.task.findUniqueOrThrow({ where: { id: pe.id } });
+    expect(t.status).toBe("PENDIENTE");
+    expect(t.dueDate!.getTime()).toBeGreaterThan(Date.now() + 8 * 86_400_000); // vencía hace 1 día + 10 de pausa
+    expect((await eventos(pe.id)).at(-1)).toBe("ATRASADA>PENDIENTE");
+    await checkAllAlertRules(false);
+    expect(await prisma.alert.count({ where: { paCaseId: K.sol, status: "ABIERTA" } })).toBe(0);
+    expect((await bitacora(A.t2, K.sol)) as any).toMatchObject({ success: true });
+  });
+
+  test("T05 una pausa que termina en deserción: el PER puede completar el formulario de abandono estando suspendido", async () => {
+    expect(await transicion(A.coord, K.sol, "SUSPENDIDA", "no responde")).toBeNull();
+    await abandono(A.t2, A.coord, K.sol);
+    expect(await transicion(A.coord, K.sol, "DESERCION", "no volvió")).toBeNull();
+    expect((await caso(K.sol)).status).toBe("DESERCION");
   });
 });

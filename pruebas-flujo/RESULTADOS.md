@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-17 (ampliado; cierre de casos y reingreso) · Base: `respaldos/pruebas-flujo.db` (desde `respaldos/pruebas-flujo-virgen.db`) · Plan: `docs/PlanPruebasFlujo.md`
 
-**Escenarios: 111 (57 base + 32 ampliados + 22 de cierre, reingreso y alertas) · Pasan: 111 · Fallan: 0.** Unitarias: 87/87. Ninguna prueba tocó `respaldos/local-turso.db` ni Turso.
+**Escenarios: 116 (57 base + 32 ampliados + 27 de cierre, reingreso, alertas y suspensión) · Pasan: 116 · Fallan: 0.** Unitarias: 87/87. Ninguna prueba tocó `respaldos/local-turso.db` ni Turso.
 
 ## Hallazgos
 
@@ -13,14 +13,14 @@ Fecha: 2026-12-17 (ampliado; cierre de casos y reingreso) · Base: `respaldos/pr
 | 3 | F05, P01–P07 | ✅ **CORREGIDO (2026-12-17)**: al cerrar un caso, las actividades pendientes, en curso, devueltas o atrasadas pasan a CANCELADA con la nota "Cerrada por egreso/retiro/deserción"; sus observaciones abiertas se resuelven y las alertas del caso se cierran. Lo enviado se conserva para que coordinación lo valide. La regla de atrasos ignora casos cerrados (datos antiguos). Coordinación ve lo cancelado con etiqueta y en "Quedó pendiente al cerrar". Para datos existentes: `scripts/cerrar-pendientes-casos-cerrados.ts`. | Sí |
 | 4 | E04, F06, P04, P05 | ✅ **CORREGIDO (2026-12-17)**: en un caso cerrado el PER no registra bitácoras ni envía, edita o sincroniza actividades ("El caso está cerrado: no admite nuevos registros"). Excepción: un borrador sin conexión con fecha hasta el día del cierre. | Sí (borradores sin conexión) |
 | 5 | E05, P08 | ✅ **CORREGIDO (2026-12-17)**: un caso cerrado no vuelve a una etapa activa ni cambia de cierre, tampoco forzando ni por admin. Si la persona retoma, se registra como ingreso nuevo con vínculo opcional al caso anterior (bloque R). | No hay botón |
-| 6 | G01 | ✅ **CORREGIDO (2026-12-17)**: un caso SUSPENDIDA no admite bitácoras ni envíos del PER hasta que coordinación lo retome. (Sigue sin botón para suspender.) | No hay botón |
-| 7 | G02 | ✅ **CORREGIDO (2026-12-17)**: retomar un caso suspendido en su misma etapa no pasa por la puerta de avance. | No hay botón |
+| 6 | G01 | ✅ **CORREGIDO (2026-12-17)**: un caso SUSPENDIDA no admite bitácoras ni envíos del PER hasta que coordinación lo retome. Botones "Suspender caso" y "Retomar caso" en el detalle del caso (bloque T). | Sí |
+| 7 | G02 | ✅ **CORREGIDO (2026-12-17)**: retomar un caso suspendido en su misma etapa no pasa por la puerta de avance. | Sí |
 | 8 | O01–O05 | ✅ **REGLA ACORDADA (2026-12-17), no es error**: el egreso forzado sin Ex-Post ni Encuesta es válido (p. ej. usó el programa pero no lo seguirá usando). Solo lo hace coordinación de la región o administración; el PER y coordinaciones de otra región quedan rechazados también en el servicio. La auditoría guarda quién, su rol real (antes decía siempre COORDINATOR), el motivo y lo que faltaba. | Sí, con rango |
 
 Observaciones (no fallan, pero conviene saberlas):
 - D10: retroceder etapa (Conexión → Vinculación) funciona en el servicio y retoma la primera actividad pendiente, pero la app no tiene botón para hacerlo; además las actividades que quedaron de la etapa abandonada siguen pendientes (`PA-MET-006` tiene Act. 5 Final pendiente estando en Conexión).
 - Forzar el avance de etapa deja pendientes las actividades no hechas de la etapa anterior (`PA-MET-002`/`-003`). En pantalla (2026-12-17) el visor dice "complétala en el formulario de arriba", pero arriba se muestra la actividad de la etapa actual: el PER no tiene dónde completar esa actividad pendiente.
-- "Congelar" hoy solo existe como snapshot de reportes (G03, funciona). Congelar/continuar un caso no está implementado en la app.
+- Congelar un caso = "Suspender caso" (bloque T). El snapshot de reportes (G03) es otra cosa.
 
 ## Alertas del panel de coordinación (S): 4/4 pasan
 

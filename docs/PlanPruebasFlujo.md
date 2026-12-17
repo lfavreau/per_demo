@@ -94,7 +94,7 @@ hallazgo, no un error de la prueba.
 - F06 Caso cerrado por deserción: el PER no registra bitácoras (corregido).
 
 ### G. Congelar y continuar
-- G01 Suspender caso (SUSPENDIDA, solo servicio: la app no tiene botón): no entran bitácoras ni actividades (corregido).
+- G01 Suspender caso (SUSPENDIDA): no entran bitácoras ni actividades (corregido).
 - G02 Continuar el caso suspendido en su misma etapa sin que lo frene la puerta de avance (corregido).
 - G03 Admin congela snapshot de reporte; coordinación no puede.
 
@@ -183,6 +183,16 @@ reaparecen hasta 7 días después si el problema sigue. Solo coordinación de la
 - S02 Coordinación de otra región no puede cerrarlas.
 - S03 Una nota cierra las dos y no reaparecen al recargar el panel.
 - S04 Una bitácora nueva saca al caso de la regla de 7 días; la actividad vencida vuelve a alertar pasada la semana.
+
+### T. Suspender y retomar (pausa temporal)
+Regla: coordinación de la región o administración suspende un caso activo con motivo obligatorio (botón "Suspender
+caso"). Mientras dure, el PER no registra nada salvo el formulario de abandono, y no se generan alertas. Se retoma en
+su misma etapa sin forzar ("Retomar caso"); los plazos de lo pendiente se corren lo que duró la pausa.
+- T01 Sin motivo se rechaza; el PER no puede suspender; al suspender se cierran las alertas abiertas.
+- T02 Suspendido: el PER no registra bitácoras ni actividades; no se generan alertas.
+- T03 Suspendido no avanza ni egresa.
+- T04 Retomar: misma etapa sin forzar, plazo corrido (ATRASADA vuelve a PENDIENTE) y días sin bitácora desde la reanudación.
+- T05 Pausa que termina en deserción: el PER completa el formulario de abandono estando suspendido.
 
 ### I. Revisión de pantallas
 - I01 Batería `scripts/probar-todo.ts --db respaldos/pruebas-flujo.db` (tipos, lint, unitarias, build y todas las pantallas por rol) sobre una copia.

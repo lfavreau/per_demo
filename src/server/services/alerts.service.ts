@@ -48,9 +48,22 @@ export async function checkAllAlertRules(isDemo: boolean) {
     },
   });
 
+  const resumes = await prisma.caseStatusHistory.findMany({
+    where: { fromStatus: "SUSPENDIDA", paCaseId: { in: activeCases.map((c) => c.id) } },
+    select: { paCaseId: true, at: true },
+  });
+  const resumedAtByCase = new Map<string, Date>();
+  for (const r of resumes) {
+    const prev = resumedAtByCase.get(r.paCaseId);
+    if (!prev || r.at > prev) resumedAtByCase.set(r.paCaseId, r.at);
+  }
+
   for (const paCase of activeCases) {
     // Una semana sin bitácora, en cualquier etapa.
-    const baseDate = paCase.lastSessionDate || paCase.startDate || paCase.createdAt;
+    // Si el caso se retomó tras una suspensión, los días sin bitácora se cuentan desde que se retomó.
+    const lastActivity = paCase.lastSessionDate || paCase.startDate || paCase.createdAt;
+    const resumedAt = resumedAtByCase.get(paCase.id);
+    const baseDate = resumedAt && resumedAt > lastActivity ? resumedAt : lastActivity;
     const diffDays = Math.floor((now.getTime() - baseDate.getTime()) / DAY_MS);
 
     if (diffDays >= DAYS_WITHOUT_SESSION_ALERT) {
@@ -78,7 +91,7 @@ export async function checkAllAlertRules(isDemo: boolean) {
       status: { notIn: ["VALIDADA", "ENVIADA", "CANCELADA", "NO_APLICA"] },
       isDemo,
       // Un caso cerrado no genera atrasos (su trabajo pendiente se cancela al cerrar; esto cubre datos antiguos).
-      NOT: { paCase: { is: { status: { in: [...CLOSED_CASE_STATUSES] } } } },
+      NOT: { paCase: { is: { status: { in: [...CLOSED_CASE_STATUSES, "SUSPENDIDA"] } } } },
     },
   });
 
@@ -123,7 +136,7 @@ export async function checkAllAlertRules(isDemo: boolean) {
   const criticalTasksByUncertifiedPer = await prisma.task.findMany({
     where: {
       status: { notIn: ["VALIDADA", "CANCELADA", "NO_APLICA"] },
-      NOT: { paCase: { is: { status: { in: [...CLOSED_CASE_STATUSES] } } } },
+      NOT: { paCase: { is: { status: { in: [...CLOSED_CASE_STATUSES, "SUSPENDIDA"] } } } },
       instrument: {
         criticalTask: true,
       },

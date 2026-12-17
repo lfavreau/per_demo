@@ -544,7 +544,10 @@ export async function submitItineraryStep({
     if (task.assignedToUserId !== actorId) throw new Error("La tarea no está asignada al PER autenticado");
     // Caso cerrado: el PER ya no envía ni edita. Lo enviado antes del cierre lo resuelve coordinación.
     if (!allowClosedCase && isCaseClosed(task.paCase?.status)) throw new Error(CLOSED_CASE_MESSAGE);
-    if (task.paCase?.status === "SUSPENDIDA") throw new Error(SUSPENDED_CASE_MESSAGE);
+    // Suspendido: solo se admite el formulario de abandono (por si la pausa termina en retiro o deserción).
+    if (task.paCase?.status === "SUSPENDIDA" && step.activityKey !== "FORMULARIO_ABANDONO_PA") {
+      throw new Error(SUSPENDED_CASE_MESSAGE);
+    }
   } else if (byStaff) {
     if (actor.role === "COORDINATOR" && (!actor.regionId || actor.regionId !== task.regionId)) {
       throw new Error("No autorizado para operar tareas de esta región");

@@ -545,6 +545,16 @@ export async function transitionCaseStatus(
     // Puertas de avance de etapa: exigen que todos los instrumentos del itinerario de la etapa
     // ACTUAL (la que se está por dejar) estén VALIDADA/NO_APLICA. Bloqueo blando: se puede
     // forzar con motivo obligatorio, queda auditado.
+    // Suspender (congelar) es una pausa temporal de un caso activo; exige motivo.
+    const ACTIVE = ["VINCULACION", "CONEXION", "FINALIZACION"];
+    if (toStatus === "SUSPENDIDA") {
+      if (!ACTIVE.includes(paCase.status)) throw new Error("Solo se puede suspender un caso activo.");
+      if (!reason || !reason.trim()) throw new Error("Suspender el caso requiere un motivo.");
+    }
+    // Un caso suspendido solo se retoma en su misma etapa o se cierra por retiro/deserción.
+    if (paCase.status === "SUSPENDIDA" && ![paCase.stage, "RETIRO_VOLUNTARIO", "DESERCION"].includes(toStatus)) {
+      throw new Error("El caso está suspendido: retómalo antes de cambiar su etapa o egresarlo.");
+    }
     // Retomar un caso suspendido en la misma etapa en que se congeló no es un avance: no pasa por la puerta.
     const resumingSameStage = paCase.status === "SUSPENDIDA" && toStatus === paCase.stage;
     if (!resumingSameStage && ["CONEXION", "FINALIZACION", "EGRESO"].includes(toStatus)) {
@@ -641,6 +651,31 @@ export async function transitionCaseStatus(
         byUserId: actorId,
       },
     });
+
+    // Suspender: se cierran las alertas abiertas (mientras dure no se generan nuevas).
+    if (toStatus === "SUSPENDIDA") {
+      await tx.alert.updateMany({
+        where: { paCaseId: caseId, status: { in: ["ABIERTA", "EN_REVISION"] } },
+        data: { status: "CERRADA", resolvedByUserId: actorId, resolutionNote: "Caso suspendido" },
+      });
+    }
+    // Retomar: los plazos de lo pendiente se corren lo que duró la suspensión (no vuelven atrasados de golpe).
+    if (resumingSameStage) {
+      const pausedMs = Date.now() - paCase.stageEnteredAt.getTime();
+      const open = await tx.task.findMany({
+        where: { paCaseId: caseId, status: { in: ["PENDIENTE", "EN_CURSO", "DEVUELTA", "ATRASADA"] }, dueDate: { not: null } },
+      });
+      for (const t of open) {
+        const dueDate = new Date(t.dueDate!.getTime() + pausedMs);
+        const backToPending = t.status === "ATRASADA" && dueDate.getTime() > Date.now();
+        await tx.task.update({ where: { id: t.id }, data: { dueDate, ...(backToPending ? { status: "PENDIENTE" } : {}) } });
+        if (backToPending) {
+          await tx.taskEvent.create({
+            data: { taskId: t.id, fromStatus: "ATRASADA", toStatus: "PENDIENTE", byUserId: actorId, note: "Plazo recalculado al retomar el caso" },
+          });
+        }
+      }
+    }
 
     // Cierre: lo que el PER tenía por hacer se cancela (queda registrado, no se borra) y se cierran
     // observaciones y alertas abiertas, para que no aparezcan atrasos ni alarmas de un caso terminado.

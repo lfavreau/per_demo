@@ -15,6 +15,7 @@ import CaseTimeline, { type TimelineEntry } from "@/components/coordinator/CaseT
 import ItineraryValidationPanel from "@/components/coordinator/ItineraryValidationPanel";
 import StageAdvanceButton from "@/components/coordinator/StageAdvanceButton";
 import WithdrawalModal from "@/components/coordinator/WithdrawalModal";
+import CaseSuspensionControl from "@/components/coordinator/CaseSuspensionControl";
 import { REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
 import { recordReadAccess } from "@/server/services/audit.service";
 import { getCaseLineage, type LineageEntry } from "@/server/services/reentry.service";
@@ -84,6 +85,7 @@ export default async function CoordinatorCasosPage({
   let itineraryState: Awaited<ReturnType<typeof getItineraryState>> | null = null;
   let activityHistory: Awaited<ReturnType<typeof getCaseActivityHistory>> = [];
   let lineage: LineageEntry[] = [];
+  let suspensionReason: string | null = null;
 
   const targetCode = params.caseCode || (regionalCases.length > 0 ? regionalCases[0].code : null);
 
@@ -138,6 +140,13 @@ export default async function CoordinatorCasosPage({
       }
       activityHistory = await getCaseActivityHistory(selectedCase.id, isDemo);
       lineage = await getCaseLineage(selectedCase.id, isDemo);
+      if (selectedCase.status === "SUSPENDIDA") {
+        const h = await prisma.caseStatusHistory.findFirst({
+          where: { paCaseId: selectedCase.id, toStatus: "SUSPENDIDA" },
+          orderBy: { at: "desc" },
+        });
+        suspensionReason = h?.reason ?? null;
+      }
       domainPriorities = await getDomainPriorities(selectedCase.id);
 
       // Map Status History
@@ -457,6 +466,16 @@ export default async function CoordinatorCasosPage({
                     </div>
                   )}
 
+                  {/* Pausa temporal */}
+                  <div className="border-t border-slate-100 pt-4">
+                    <CaseSuspensionControl
+                      caseId={selectedCaseDetails.id}
+                      mode="suspend"
+                      stage={selectedCaseDetails.stage}
+                      stageLabel={mapStageToLabel(selectedCaseDetails.stage)}
+                    />
+                  </div>
+
                   {/* Forced Withdrawal (Retiro Voluntario / Deserción) */}
                   <div className="border-t border-slate-100 pt-4">
                     <WithdrawalModal
@@ -466,6 +485,34 @@ export default async function CoordinatorCasosPage({
                     />
                   </div>
 
+                </div>
+              )}
+
+              {/* Caso suspendido: retomar en su misma etapa, o cerrar por retiro/deserción */}
+              {selectedCaseDetails.status === "SUSPENDIDA" && (
+                <div className="p-6 bg-white border border-slate-300 rounded-2xl shadow-sm space-y-4 text-xs">
+                  <div>
+                    <h4 className="font-bold text-xs text-slate-500 uppercase tracking-wider">Caso suspendido</h4>
+                    <p className="text-slate-600 mt-1">
+                      En pausa desde el {selectedCaseDetails.stageEnteredAt.toLocaleDateString("es-CL", { timeZone: "America/Santiago" })}
+                      {suspensionReason ? <> · Motivo: {suspensionReason}</> : null}. El PER no puede registrar nada mientras tanto.
+                    </p>
+                  </div>
+                  <CaseSuspensionControl
+                    caseId={selectedCaseDetails.id}
+                    mode="resume"
+                    stage={selectedCaseDetails.stage}
+                    stageLabel={mapStageToLabel(selectedCaseDetails.stage)}
+                  />
+                  {itineraryState && (
+                    <div className="border-t border-slate-100 pt-4">
+                      <WithdrawalModal
+                        caseId={selectedCaseDetails.id}
+                        caseCode={selectedCaseDetails.code}
+                        withdrawalStep={itineraryState.pendingWithdrawalStep}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
