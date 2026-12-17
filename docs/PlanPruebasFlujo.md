@@ -82,16 +82,16 @@ hallazgo, no un error de la prueba.
 - E01 Avanzar a Finalización; Act. 5 final, Act. 6 y Encuesta (enlace) validadas.
 - E02 Egreso sin requisitos → bloqueo; con requisitos → EGRESO.
 - E03 Caso egresado: no se reasigna ni se cancela retiro.
-- E04 [sonda] Caso egresado: el PER no debería registrar bitácoras.
-- E05 [sonda] Caso egresado: no debería volver a una etapa activa.
+- E04 Caso egresado: el PER no registra bitácoras (corregido).
+- E05 Caso egresado: no vuelve a una etapa activa ni cambia de cierre, ni forzando ni por admin (corregido).
 
 ### F. Retiro voluntario y deserción
 - F01 Retiro sin formulario → rechazo.
 - F02 Iniciar formulario de abandono → cancelar retiro → el caso queda igual.
 - F03 Reiniciar, PER completa, coordinación devuelve, PER reenvía, coordinación valida, se registra RETIRO_VOLUNTARIO.
 - F04 Deserción en Vinculación con el mismo circuito; cupo liberado auditado.
-- F05 [sonda] Al cerrar por retiro/deserción no quedan actividades del itinerario pendientes para el PER.
-- F06 [sonda] Caso cerrado por deserción: el PER no debería registrar bitácoras.
+- F05 Al cerrar por retiro/deserción lo pendiente queda CANCELADA con la nota "Cerrada por …" y auditado (corregido).
+- F06 Caso cerrado por deserción: el PER no registra bitácoras (corregido).
 
 ### G. Congelar y continuar
 - G01 [sonda] Suspender caso (SUSPENDIDA, solo servicio: la app no tiene botón).
@@ -148,6 +148,32 @@ Regla: el egreso forzado (sin Ex-Post ni Encuesta) es válido; solo lo hacen coo
 - O03 Sin marcar "forzar", el egreso sigue bloqueado.
 - O04 Coordinación de la región lo fuerza: auditoría con quién, rol, motivo y faltantes.
 - O05 Administración lo fuerza en cualquier región; la auditoría dice ADMIN.
+
+### P. Cierre de casos (Tarapacá, `flujo-final-cierre-reingreso.test.ts`)
+Regla: un caso cerrado (egreso, retiro, deserción) no admite registros nuevos del PER y no vuelve a una etapa activa.
+Al cerrarlo, lo que el PER tenía por hacer pasa a CANCELADA (no se borra); lo enviado se conserva para validar.
+- P01 Deserción con una actividad devuelta y una alerta abierta: actividad cancelada "Cerrada por deserción", observación resuelta, alerta cerrada, lo validado intacto, auditoría con conteos y sin alias.
+- P02 El historial de coordinación muestra lo cancelado con su etiqueta y conserva lo que escribió el PER.
+- P03 Retiro con una actividad enviada: queda ENVIADA y coordinación la valida después del cierre.
+- P04 El PER no envía, no edita, no sincroniza ni entrega enlaces en un caso cerrado.
+- P05 Bitácoras: en línea se rechazan; un borrador sin conexión entra si la sesión fue hasta el día del cierre y se rechaza si es posterior.
+- P06 Egreso forzado: lo pendiente queda "Cerrada por egreso".
+- P07 Datos antiguos: una actividad vencida de un caso cerrado no se marca atrasada ni genera alerta.
+- P08 Un caso cerrado no vuelve a una etapa activa (coordinación ni admin, aun forzando).
+
+### R. Reingreso con vínculo opcional al caso anterior
+Regla: quien retoma entra como caso NUEVO (no "continuidad": esa es la de PER de años anteriores en los indicadores
+SENDA). Al registrarlo se puede indicar, opcionalmente, su caso anterior: un caso cerrado de la app o una referencia
+a un caso fuera de la app o anterior a ella (sin nombre ni RUN).
+- R01 Sin vínculo (lo normal).
+- R02 Desde un caso cerrado de la app: caso NUEVO y la cadena se ve desde ambos casos.
+- R03 Rechazos: caso activo, caso ya vinculado, caso de otra región (nada queda creado).
+- R04 Referencia externa: se guarda; con RUN o con ambos campos se rechaza.
+- R05 La referencia externa no llega a auditoría ni avisos; el código del caso anterior sí a la auditoría.
+- R06 Cadena larga: referencia externa → Pía → Pía 2 → Pía 3, con vínculos agregados al editar.
+- R07 Editar sin la sección de reingreso conserva el vínculo; con la sección vacía lo quita.
+- R08 No se puede vincular un caso de la misma persona (evita ciclos).
+- R09 Si se borra el caso anterior, el vínculo queda como referencia con su código.
 
 ### I. Revisión de pantallas
 - I01 Batería `scripts/probar-todo.ts --db respaldos/pruebas-flujo.db` (tipos, lint, unitarias, build y todas las pantallas por rol) sobre una copia.

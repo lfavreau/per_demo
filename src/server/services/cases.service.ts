@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/db";
+import { CLOSED_CASE_TRANSITION_MESSAGE, isCaseClosed } from "@/lib/case-status";
+import { closeOpenWorkForCase } from "@/server/services/case-closure.service";
 import { createNotificationWithPush } from "@/server/services/push.service";
 import { assertStageAdvanceAllowed, ensureCurrentStageTasks } from "@/server/services/itinerary.service";
 import type { CaseStage } from "@/lib/instrument-itinerary";
@@ -346,6 +348,13 @@ export async function deletePersona(
         where: { OR: caseIds.map((id) => ({ link: { contains: id } })) },
       });
       await tx.pACase.deleteMany({ where: { id: { in: caseIds } } });
+      // Reingresos que apuntaban a un caso borrado: el vínculo se conserva como referencia con su código.
+      for (const c of fullCases) {
+        await tx.pACandidate.updateMany({
+          where: { previousCaseId: c.id },
+          data: { previousCaseId: null, previousCaseRef: `${c.code} (caso borrado)` },
+        });
+      }
     }
     await tx.pACandidate.delete({ where: { id: candidateId } });
 
@@ -530,6 +539,8 @@ export async function transitionCaseStatus(
     if (!actor || !(actor.role === "ADMIN" || (actor.role === "COORDINATOR" && actor.regionId === paCase.regionId))) {
       throw new Error("No autorizado para operar casos de esta región");
     }
+    // Un caso cerrado no vuelve a una etapa activa ni cambia de cierre: si la persona retoma, es un ingreso nuevo.
+    if (isCaseClosed(paCase.status)) throw new Error(CLOSED_CASE_TRANSITION_MESSAGE);
 
     // Puertas de avance de etapa: exigen que todos los instrumentos del itinerario de la etapa
     // ACTUAL (la que se está por dejar) estén VALIDADA/NO_APLICA. Bloqueo blando: se puede
@@ -628,6 +639,27 @@ export async function transitionCaseStatus(
         byUserId: actorId,
       },
     });
+
+    // Cierre: lo que el PER tenía por hacer se cancela (queda registrado, no se borra) y se cierran
+    // observaciones y alertas abiertas, para que no aparezcan atrasos ni alarmas de un caso terminado.
+    if (isCaseClosed(toStatus)) {
+      const closure = await closeOpenWorkForCase(tx, { caseId, toStatus, actorId });
+      await recordAudit(tx, {
+        userId: actorId,
+        role: actor.role,
+        action: "CLOSE_CASE_PENDING_WORK",
+        entityType: "PACase",
+        entityId: caseId,
+        newValue: {
+          toStatus,
+          cancelledTasks: closure.cancelledTasks.length,
+          cancelledTaskIds: closure.cancelledTasks,
+          resolvedFeedback: closure.resolvedFeedback,
+          closedAlerts: closure.closedAlerts,
+        },
+        isDemo,
+      });
+    }
 
     // Forced Withdrawal: release PER active cupo and notify coordinator with candidates list
     if (["RETIRO_VOLUNTARIO", "DESERCION"].includes(toStatus)) {

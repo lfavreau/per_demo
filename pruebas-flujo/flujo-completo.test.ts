@@ -434,15 +434,16 @@ describe("E. Finalización y egreso", () => {
     expect((await coord.cancelWithdrawalAction(K.ana)).ok).toBe(false);
   });
 
-  test("E04 [sonda] caso egresado: el PER no debería registrar bitácoras", async () => {
-    expect(await bitacora(A.peruno, K.ana)).toHaveProperty("error");
+  test("E04 caso egresado: el PER no registra bitácoras (corregido)", async () => {
+    expect((await bitacora(A.peruno, K.ana)) as any).toMatchObject({ error: expect.stringContaining("cerrado") });
   });
 
-  test("E05 [sonda] caso egresado no debería volver a una etapa activa", async () => {
+  test("E05 caso egresado no vuelve a una etapa activa ni cambia de cierre (corregido)", async () => {
     for (const s of ["FINALIZACION", "EGRESO"]) await transicion(A.coordMet, K.eli, s, "prueba", true);
     expect((await caso(K.eli)).status).toBe("EGRESO");
-    const err = await transicion(A.coordMet, K.eli, "CONEXION", "reabrir", true);
-    expect(err).not.toBeNull();
+    expect(await transicion(A.coordMet, K.eli, "CONEXION", "reabrir", true)).toContain("nuevo ingreso");
+    expect(await transicion(A.admin, K.eli, "VINCULACION", "reabrir", true)).toContain("nuevo ingreso");
+    expect(await transicion(A.coordMet, K.eli, "DESERCION", "cambiar cierre")).toContain("nuevo ingreso");
     expect((await caso(K.eli)).status).toBe("EGRESO");
   });
 });
@@ -485,15 +486,23 @@ describe("F. Retiro voluntario y deserción", () => {
     expect(await prisma.caseStageHistory.count({ where: { paCaseId: K.dani, exitedAt: null } })).toBe(0);
   });
 
-  test("F05 [sonda] al cerrar por retiro/deserción no quedan actividades pendientes para el PER", async () => {
-    const pend = await prisma.task.count({
-      where: { paCaseId: { in: [K.caro, K.dani] }, status: { in: PENDIENTES } },
+  test("F05 al cerrar por retiro/deserción lo pendiente queda cancelado con su motivo (corregido)", async () => {
+    const abiertas = await prisma.task.count({
+      where: { paCaseId: { in: [K.caro, K.dani] }, status: { in: ["PENDIENTE", "EN_CURSO", "DEVUELTA", "ATRASADA"] } },
     });
-    expect(pend).toBe(0);
+    expect(abiertas).toBe(0);
+    const canceladas = await prisma.task.findMany({ where: { paCaseId: { in: [K.caro, K.dani] }, status: "CANCELADA" }, include: { events: true } });
+    expect(canceladas.length).toBeGreaterThan(0);
+    for (const t of canceladas) {
+      const nota = t.events.find((e) => e.toStatus === "CANCELADA")?.note;
+      expect(nota).toBe(t.paCaseId === K.caro ? "Cerrada por retiro" : "Cerrada por deserción");
+    }
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "CLOSE_CASE_PENDING_WORK", entityId: K.dani } });
+    expect(JSON.parse(audit.newValue!).cancelledTasks).toBeGreaterThan(0);
   });
 
-  test("F06 [sonda] caso cerrado por deserción: el PER no debería registrar bitácoras", async () => {
-    expect(await bitacora(A.perdos, K.dani)).toHaveProperty("error");
+  test("F06 caso cerrado por deserción: el PER no registra bitácoras (corregido)", async () => {
+    expect((await bitacora(A.perdos, K.dani)) as any).toMatchObject({ error: expect.stringContaining("cerrado") });
   });
 });
 

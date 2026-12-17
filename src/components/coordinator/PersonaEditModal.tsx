@@ -7,6 +7,7 @@ import type { ActionResult } from "@/app/actions/coordinator";
 import { CASE_ALIAS_MAX_LENGTH } from "@/lib/nomenclatures";
 import { REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
 import RowActionsMenu from "@/components/shared/RowActionsMenu";
+import ReentryFields, { type ReentryOption } from "@/components/coordinator/ReentryFields";
 
 interface PersonaEditModalProps {
   candidateId: string;
@@ -21,6 +22,11 @@ interface PersonaEditModalProps {
   activity?: number;
   /** Enlace al caso, si la persona ya tiene PER: aparece como «Ver e iniciar» en el menú de la fila. */
   viewHref?: string | null;
+  /** Reingreso: casos cerrados elegibles y el vínculo guardado. */
+  reentryOptions?: ReentryOption[];
+  previousCaseId?: string | null;
+  previousCaseRef?: string | null;
+  previousCaseOption?: ReentryOption | null;
 }
 
 const INITIAL: ActionResult = { status: "idle", message: "" };
@@ -61,6 +67,10 @@ export default function PersonaEditModal({
   caseCode = null,
   activity = 0,
   viewHref = null,
+  reentryOptions = [],
+  previousCaseId = null,
+  previousCaseRef = null,
+  previousCaseOption = null,
 }: PersonaEditModalProps) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -151,6 +161,13 @@ export default function PersonaEditModal({
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 resize-none"
                 />
               </div>
+
+              <ReentryFields
+                options={reentryOptions}
+                defaultCaseId={previousCaseId}
+                defaultRef={previousCaseRef}
+                currentOption={previousCaseOption}
+              />
 
               {result.status === "error" && (
                 <p role="alert" className="px-3 py-2 rounded-xl bg-red-50 text-red-800 border border-red-200 font-semibold">

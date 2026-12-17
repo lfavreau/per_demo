@@ -65,6 +65,11 @@ model PACandidate {
   employmentStatus               String?
   createdByUserId                String?
   createdBy                      User?     @relation("CandidatesCreated", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  // Reingreso (opcional): la persona ya tuvo un acompañamiento. previousCaseId = caso anterior en la app
+  // (cerrado); previousCaseRef = referencia a un caso fuera de la app o anterior a ella. NUNCA nombre ni RUN.
+  // Sin clave foránea: si se borra el caso anterior, su código queda en previousCaseRef.
+  previousCaseId                 String?
+  previousCaseRef                String?
   isDemo                         Boolean   @default(false)
   createdAt                      DateTime  @default(now())
   updatedAt                      DateTime  @updatedAt

@@ -1,5 +1,14 @@
 import { defineConfig } from "vitest/config";
 import path from "node:path";
+import { BaseSequencer, type TestSpecification } from "vitest/node";
+
+// Los archivos corren en orden alfabético (flujo-ampliado, flujo-completo, flujo-final-…): el último usa
+// casos que dejan los anteriores. Sin esto vitest los ordena por duración o tamaño.
+class OrdenAlfabetico extends BaseSequencer {
+  async sort(files: TestSpecification[]) {
+    return [...files].sort((a, b) => a.moduleId.localeCompare(b.moduleId));
+  }
+}
 
 // Plan de pruebas de flujo completo (docs/PlanPruebasFlujo.md). Corre contra respaldos/pruebas-flujo.db,
 // que se reinicia desde respaldos/pruebas-flujo-virgen.db al empezar. Los datos de prueba quedan en esa base.
@@ -14,8 +23,8 @@ export default defineConfig({
     environment: "node",
     globalSetup: ["pruebas-flujo/reiniciar-base.ts"],
     setupFiles: ["pruebas-flujo/setup-mocks.ts"],
-    // Orden fijo: primero el flujo base, después el ampliado (comparten la base).
-    sequence: { shuffle: false },
+    // Orden fijo entre archivos (comparten la base).
+    sequence: { shuffle: false, sequencer: OrdenAlfabetico },
     include: ["pruebas-flujo/**/*.test.ts"],
     fileParallelism: false,
     testTimeout: 30_000,

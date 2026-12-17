@@ -17,6 +17,7 @@ import StageAdvanceButton from "@/components/coordinator/StageAdvanceButton";
 import WithdrawalModal from "@/components/coordinator/WithdrawalModal";
 import { REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
 import { recordReadAccess } from "@/server/services/audit.service";
+import { getCaseLineage, type LineageEntry } from "@/server/services/reentry.service";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,7 @@ export default async function CoordinatorCasosPage({
   let isUpToDate = true;
   let itineraryState: Awaited<ReturnType<typeof getItineraryState>> | null = null;
   let activityHistory: Awaited<ReturnType<typeof getCaseActivityHistory>> = [];
+  let lineage: LineageEntry[] = [];
 
   const targetCode = params.caseCode || (regionalCases.length > 0 ? regionalCases[0].code : null);
 
@@ -135,6 +137,7 @@ export default async function CoordinatorCasosPage({
         itineraryState = await getItineraryState(selectedCase.id, isDemo);
       }
       activityHistory = await getCaseActivityHistory(selectedCase.id, isDemo);
+      lineage = await getCaseLineage(selectedCase.id, isDemo);
       domainPriorities = await getDomainPriorities(selectedCase.id);
 
       // Map Status History
@@ -311,6 +314,36 @@ export default async function CoordinatorCasosPage({
 
                 </div>
               </div>
+
+              {lineage.length > 1 && (
+                <div className="p-5 bg-white border border-amber-200 rounded-2xl shadow-sm space-y-2 text-xs">
+                  <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider">Acompañamientos de esta persona</h4>
+                  <p className="text-[10px] text-slate-500">Del más antiguo al más reciente (reingresos vinculados).</p>
+                  <ol className="flex flex-wrap items-center gap-2">
+                    {lineage.map((entry, idx) => (
+                      <li key={entry.kind === "CASO" ? entry.id : `ext-${idx}`} className="flex items-center gap-2">
+                        {idx > 0 && <span className="text-slate-300">›</span>}
+                        {entry.kind === "EXTERNO" ? (
+                          <span className="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200">
+                            Fuera de la app: {entry.ref}
+                          </span>
+                        ) : entry.current ? (
+                          <span className="px-2 py-1 rounded-lg bg-blue-600 text-white font-bold">
+                            {entry.code} · {mapCaseStatusToLabel(entry.status)} (este caso)
+                          </span>
+                        ) : (
+                          <a
+                            href={`/coordinacion/casos?caseCode=${entry.code}`}
+                            className="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold hover:bg-amber-100"
+                          >
+                            {entry.code} · {mapCaseStatusToLabel(entry.status)}
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
 
               {!["EGRESO", "RETIRO_VOLUNTARIO", "DESERCION"].includes(selectedCaseDetails.status) && (
                 <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-sm space-y-4">

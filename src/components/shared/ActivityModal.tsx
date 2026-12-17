@@ -201,7 +201,7 @@ export default function ActivityModal({ mode, caseId, item, startEditing = false
             <p className="text-[10px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
               <span>{formatStageHeading(item.stage)}</span>
               <span className={`px-2 py-0.5 rounded font-bold ${STATUS_TONE[item.status] ?? "bg-slate-100 text-slate-600"}`}>
-                {STATUS_LABEL[item.status] ?? item.status}
+                {item.closedWithCase ? `Cancelada al cerrar (${item.closedWithCase})` : (STATUS_LABEL[item.status] ?? item.status)}
               </span>
               {item.reopened && <span className="px-2 py-0.5 rounded bg-pink-100 text-pink-800 font-bold">✏️ Reabierta</span>}
               {item.superseded && <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold">Reformulada</span>}

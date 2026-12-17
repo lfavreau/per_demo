@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isNextRedirect } from "@/lib/next-errors";
 import { createCaseFromCandidate, deletePersona, reassignCase, transitionCaseStatus } from "@/server/services/cases.service";
+import { resolveReentryLink, type ReentryLink } from "@/server/services/reentry.service";
 import { validateSession, returnSession } from "@/server/services/sessions.service";
 import { resolveAlert } from "@/server/services/alerts.service";
 import { cancelWithdrawal, ensureWithdrawalStep } from "@/server/services/itinerary.service";
@@ -457,33 +458,53 @@ export async function createCandidateAction(formData: FormData): Promise<void> {
     throw new Error("Región no especificada");
   }
 
-  await prisma.$transaction(async (tx) => {
-    const created = await tx.pACandidate.create({
-      data: {
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Reingreso (opcional): vínculo con el acompañamiento anterior de la persona.
+      const reentry = await resolveReentryLink(tx, {
+        input: { previousCaseId: formData.get("previousCaseId") as string, previousCaseRef: formData.get("previousCaseRef") as string },
+        candidateId: null,
         regionId,
-        sourceCenter,
-        status,
-        notes,
-        gender,
-        ageRange,
-        createdByUserId: user.id,
+        actorRole: user.role,
         isDemo: Boolean(user.isDemo),
-      },
-    });
+      });
+      const created = await tx.pACandidate.create({
+        data: {
+          regionId,
+          sourceCenter,
+          status,
+          notes,
+          gender,
+          ageRange,
+          previousCaseId: reentry.previousCaseId,
+          previousCaseRef: reentry.previousCaseRef,
+          createdByUserId: user.id,
+          isDemo: Boolean(user.isDemo),
+        },
+      });
 
-    await recordAudit(tx, {
-      userId: user.id,
-      role: user.role,
-      action: "CREATE_CANDIDATE",
-      entityType: "PACandidate",
-      entityId: created.id,
-      newValue: { regionId, status, gender, ageRange },
-      isDemo: Boolean(user.isDemo),
+      await recordAudit(tx, {
+        userId: user.id,
+        role: user.role,
+        action: "CREATE_CANDIDATE",
+        entityType: "PACandidate",
+        entityId: created.id,
+        // La referencia externa no va a auditoría (puede contener datos de la persona): solo si existe.
+        newValue: { regionId, status, gender, ageRange, reentry: reentryAuditValue(reentry) },
+        isDemo: Boolean(user.isDemo),
+      });
     });
-  });
+  } catch (err: any) {
+    redirect(`/coordinacion/candidatas?error=${encodeURIComponent(err.message || "No se pudo registrar la persona.")}`);
+  }
 
   revalidatePath("/coordinacion/candidatas");
   revalidatePath("/coordinacion");
+}
+
+/** Reingreso en auditoría: el código del caso anterior de la app, "EXTERNO" si es una referencia externa, o null. */
+function reentryAuditValue(link: ReentryLink): string | null {
+  return link.previousCaseCode ?? (link.previousCaseRef ? "EXTERNO" : null);
 }
 
 // Estado de ingreso: solo "Seleccionada" (se le puede asignar PER) o "Lista de espera".
@@ -542,7 +563,13 @@ export async function updatePersonaAction(_prev: ActionResult, formData: FormDat
   const sourceCenter = name || "Sin nombre";
   const notes = String(formData.get("notes") || "");
 
-  const data: { sourceCenter: string; notes: string; status?: string } = { sourceCenter, notes };
+  const data: {
+    sourceCenter: string;
+    notes: string;
+    status?: string;
+    previousCaseId?: string | null;
+    previousCaseRef?: string | null;
+  } = { sourceCenter, notes };
   const requestedStatus = formData.get("status");
   // Vacío = sin cambio (estado anterior que el modal no ofrece).
   if (!candidate.convertedToCaseId && requestedStatus) {
@@ -553,6 +580,19 @@ export async function updatePersonaAction(_prev: ActionResult, formData: FormDat
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Reingreso: solo si el formulario trae la sección (el modal la envía siempre; vacía = sin vínculo).
+      let reentry: ReentryLink | null = null;
+      if (formData.has("reentrySection")) {
+        reentry = await resolveReentryLink(tx, {
+          input: { previousCaseId: formData.get("previousCaseId") as string, previousCaseRef: formData.get("previousCaseRef") as string },
+          candidateId,
+          regionId: candidate.regionId,
+          actorRole: user.role,
+          isDemo: Boolean(user.isDemo),
+        });
+        data.previousCaseId = reentry.previousCaseId;
+        data.previousCaseRef = reentry.previousCaseRef;
+      }
       await tx.pACandidate.update({ where: { id: candidateId }, data });
       if (candidate.convertedToCaseId) {
         await tx.pACase.update({
@@ -570,6 +610,8 @@ export async function updatePersonaAction(_prev: ActionResult, formData: FormDat
           status: candidate.status,
           gender: candidate.gender,
           ageRange: candidate.ageRange,
+          previousCaseId: candidate.previousCaseId,
+          previousCaseRef: candidate.previousCaseRef,
         },
         newContent: {
           sourceCenter,
@@ -577,6 +619,8 @@ export async function updatePersonaAction(_prev: ActionResult, formData: FormDat
           status: data.status ?? candidate.status,
           gender: candidate.gender,
           ageRange: candidate.ageRange,
+          previousCaseId: data.previousCaseId !== undefined ? data.previousCaseId : candidate.previousCaseId,
+          previousCaseRef: data.previousCaseRef !== undefined ? data.previousCaseRef : candidate.previousCaseRef,
         },
         editedByUserId: user.id,
         editedByRole: user.role,
@@ -590,7 +634,7 @@ export async function updatePersonaAction(_prev: ActionResult, formData: FormDat
         entityType: "PACandidate",
         entityId: candidateId,
         previousValue: candidate.status,
-        newValue: data.status ?? candidate.status,
+        newValue: reentry ? { status: data.status ?? candidate.status, reentry: reentryAuditValue(reentry) } : (data.status ?? candidate.status),
         isDemo: Boolean(user.isDemo),
       });
     });

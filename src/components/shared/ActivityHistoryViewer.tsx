@@ -27,6 +27,7 @@ export default function ActivityHistoryViewer({ mode, caseId, items, domainPrior
 
   const selectedId = stageItems.some((i) => i.taskId === taskId) ? taskId : (stageItems[0]?.taskId ?? "");
   const open = items.find((i) => i.taskId === openTaskId) ?? null;
+  const pendingAtClose = items.filter((i) => i.closedWithCase);
 
   if (items.length === 0) {
     return (
@@ -67,7 +68,7 @@ export default function ActivityHistoryViewer({ mode, caseId, items, domainPrior
           >
             {stageItems.map((i) => (
               <option key={i.taskId} value={i.taskId}>
-                {i.title} — {STATUS_LABEL[i.status] ?? i.status}
+                {i.title} — {i.closedWithCase ? `Cancelada al cerrar (${i.closedWithCase})` : (STATUS_LABEL[i.status] ?? i.status)}
                 {i.superseded ? " (reformulada)" : ""}
               </option>
             ))}
@@ -82,6 +83,25 @@ export default function ActivityHistoryViewer({ mode, caseId, items, domainPrior
           Cargar
         </button>
       </div>
+
+      {pendingAtClose.length > 0 && (
+        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+          <h4 className="font-bold text-slate-700">Quedó pendiente al cerrar ({pendingAtClose.length})</h4>
+          <p className="text-[10px] text-slate-400">Actividades que el caso no alcanzó a completar. Se conservan como registro; no se pueden retomar.</p>
+          <ul className="space-y-1">
+            {pendingAtClose.map((i) => (
+              <li key={i.taskId} className="flex items-center justify-between gap-2">
+                <span>
+                  {i.title} <span className="text-slate-400">· {formatStageHeading(i.stage)}</span>
+                </span>
+                <button type="button" onClick={() => setOpenTaskId(i.taskId)} className="px-2 py-1 rounded-lg bg-slate-200 text-slate-700 font-bold cursor-pointer">
+                  Ver
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {open && (
         <ActivityModal

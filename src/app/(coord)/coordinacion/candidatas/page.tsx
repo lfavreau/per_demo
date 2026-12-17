@@ -10,6 +10,9 @@ import CaseName from "@/components/cases/CaseName";
 import { REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
 import { CASE_ALIAS_MAX_LENGTH } from "@/lib/nomenclatures";
 import { recordReadAccess } from "@/server/services/audit.service";
+import ReentryFields from "@/components/coordinator/ReentryFields";
+import { listReentryOptions } from "@/server/services/reentry.service";
+import { mapCaseStatusToLabel as formatCaseStatus } from "@/lib/nomenclatures";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +95,13 @@ export default async function CoordinatorCandidatasPage({
       null,
   }));
 
+  // Reingreso: casos cerrados de la región que aún no tienen un reingreso registrado.
+  const reentryCases = await listReentryOptions(user.regionId, isDemo);
+  const reentryLabel = (c: { code: string; alias: string | null; status: string }) =>
+    `${c.code}${c.alias ? ` · ${c.alias}` : ""} (${formatCaseStatus(c.status)})`;
+  const reentryOptions = reentryCases.map((c) => ({ id: c.id, label: reentryLabel(c) }));
+  const caseById = new Map(allCases.filter((c) => Boolean(c.isDemo) === isDemo).map((c) => [c.id, c]));
+
   // Solo las personas "Seleccionadas" y sin PER se pueden asignar; la lista de espera no.
   const assignable = candidates.filter((c) => c.status === "SELECCIONADA" && !c.convertedToCaseId);
 
@@ -156,6 +166,9 @@ export default async function CoordinatorCandidatasPage({
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500"
               />
             </div>
+            <div className="sm:col-span-3">
+              <ReentryFields options={reentryOptions} />
+            </div>
             <div className="sm:col-span-3 flex justify-end">
               <button
                 type="submit"
@@ -210,6 +223,12 @@ export default async function CoordinatorCandidatasPage({
                       ) : (
                         cand.sourceCenter || "Sin nombre"
                       )}
+                      {(cand.previousCaseId || cand.previousCaseRef) && (
+                        <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                          Reingreso
+                          {cand.previousCaseId && caseById.get(cand.previousCaseId) ? ` de ${caseById.get(cand.previousCaseId)!.code}` : ""}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 text-slate-700 font-medium">
                       {m ? (
@@ -240,6 +259,13 @@ export default async function CoordinatorCandidatasPage({
                         caseCode={m?.code ?? null}
                         activity={m ? m._count.sessionLogs + m._count.tasks : 0}
                         viewHref={m ? `/coordinacion/casos?caseCode=${m.code}` : null}
+                        reentryOptions={reentryOptions}
+                        previousCaseId={cand.previousCaseId}
+                        previousCaseRef={cand.previousCaseRef}
+                        previousCaseOption={(() => {
+                          const prev = cand.previousCaseId ? caseById.get(cand.previousCaseId) : undefined;
+                          return prev ? { id: prev.id, label: reentryLabel(prev) } : null;
+                        })()}
                       />
                     </td>
                   </tr>

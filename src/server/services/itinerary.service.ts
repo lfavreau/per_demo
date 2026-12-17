@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { CLOSED_CASE_MESSAGE, CLOSURE_TASK_NOTE_PREFIX, isCaseClosed } from "@/lib/case-status";
 import { updateTaskStatus } from "@/server/services/tasks.service";
 import { createNotificationWithPush } from "@/server/services/push.service";
 import {
@@ -516,11 +517,14 @@ export async function submitItineraryStep({
   actorId,
   isDemo,
   fieldValues,
+  allowClosedCase = false,
 }: {
   taskId: string;
   actorId: string;
   isDemo: boolean;
   fieldValues: SubmitFieldValues;
+  /** Solo para herramientas internas (historia de los casos demo): permite rellenar un caso ya cerrado. */
+  allowClosedCase?: boolean;
 }) {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
@@ -538,6 +542,8 @@ export async function submitItineraryStep({
   const byStaff = actor.role === "COORDINATOR" || actor.role === "ADMIN";
   if (actor.role === "PER") {
     if (task.assignedToUserId !== actorId) throw new Error("La tarea no está asignada al PER autenticado");
+    // Caso cerrado: el PER ya no envía ni edita. Lo enviado antes del cierre lo resuelve coordinación.
+    if (!allowClosedCase && isCaseClosed(task.paCase?.status)) throw new Error(CLOSED_CASE_MESSAGE);
   } else if (byStaff) {
     if (actor.role === "COORDINATOR" && (!actor.regionId || actor.regionId !== task.regionId)) {
       throw new Error("No autorizado para operar tareas de esta región");
@@ -623,7 +629,7 @@ export async function submitItineraryStep({
         ? `Modificada por ${author} antes de la revisión`
         : undefined;
 
-  const updated = await updateTaskStatus({ taskId, toStatus: "ENVIADA", actorId, isDemo, contentJson, eventNote });
+  const updated = await updateTaskStatus({ taskId, toStatus: "ENVIADA", actorId, isDemo, contentJson, eventNote, allowClosedCase });
 
   const hasContentChange = Boolean(previousContent && previousContent !== contentJson);
 
@@ -894,7 +900,17 @@ export interface ActivityHistoryItem {
   reopened: boolean;
   /** Reemplazada por su reformulación: se puede ver, pero ya no se edita ni se devuelve. */
   superseded: boolean;
+  /** Cancelada al cerrarse el caso: motivo del cierre ("egreso", "retiro", "deserción"); null si no. */
+  closedWithCase: string | null;
   events: Array<{ at: string; by: "PER" | "COORDINATOR" | "ADMIN" | "SISTEMA"; fromStatus: string; toStatus: string; note: string | null }>;
+}
+
+/** Si la actividad quedó cancelada al cerrarse el caso, el motivo del cierre según la nota de su último evento. */
+function closedWithCaseReason(status: string, events: Array<{ toStatus: string; note: string | null }>): string | null {
+  if (status !== "CANCELADA") return null;
+  const last = [...events].reverse().find((e) => e.toStatus === "CANCELADA");
+  if (!last?.note?.startsWith(CLOSURE_TASK_NOTE_PREFIX)) return null;
+  return last.note.slice(CLOSURE_TASK_NOTE_PREFIX.length);
 }
 
 /**
@@ -936,6 +952,7 @@ export async function getCaseActivityHistory(paCaseId: string, isDemo: boolean):
       externalUrl: task.externalUrl,
       reopened: task.events.some((e) => e.fromStatus === "VALIDADA"),
       superseded: planSuperseded && step.activityKey === "ACTIVIDAD_4_PLANIFICACION",
+      closedWithCase: closedWithCaseReason(task.status, task.events),
       events: task.events.map((e) => ({
         at: e.at.toISOString(),
         by: (roleById.get(e.byUserId) as ActivityHistoryItem["events"][number]["by"]) ?? "SISTEMA",

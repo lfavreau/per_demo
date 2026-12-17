@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { CLOSED_CASE_STATUSES } from "@/lib/case-status";
 import { recordAudit } from "./audit.service";
 
 export async function checkAllAlertRules(isDemo: boolean) {
@@ -67,6 +68,8 @@ export async function checkAllAlertRules(isDemo: boolean) {
       dueDate: { lt: now },
       status: { notIn: ["VALIDADA", "ENVIADA", "CANCELADA", "NO_APLICA"] },
       isDemo,
+      // Un caso cerrado no genera atrasos (su trabajo pendiente se cancela al cerrar; esto cubre datos antiguos).
+      NOT: { paCase: { is: { status: { in: [...CLOSED_CASE_STATUSES] } } } },
     },
   });
 
@@ -119,6 +122,7 @@ export async function checkAllAlertRules(isDemo: boolean) {
   const criticalTasksByUncertifiedPer = await prisma.task.findMany({
     where: {
       status: { notIn: ["VALIDADA", "CANCELADA", "NO_APLICA"] },
+      NOT: { paCase: { is: { status: { in: [...CLOSED_CASE_STATUSES] } } } },
       instrument: {
         criticalTask: true,
       },

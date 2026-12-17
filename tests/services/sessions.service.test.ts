@@ -109,6 +109,24 @@ describe("sessions.service — logSession", () => {
     expect(count).toBe(1);
   });
 
+  it("SESS-14: caso cerrado: no entran bitácoras; un borrador sin conexión entra solo si la sesión es hasta el día del cierre", async () => {
+    const region = testRegion();
+    const coord = await createCoordinator(region);
+    const { user: perUser, profile: per } = await createPer(region);
+    const paCase = await createRawCase(region, per.id, coord.id);
+    const closedAt = new Date("2026-12-10T15:00:00Z"); // 12:00 en Chile, día 10
+    await prisma.pACase.update({ where: { id: paCase.id }, data: { status: "DESERCION", stageEnteredAt: closedAt } });
+    const base = { paCaseId: paCase.id, perId: "unused", modality: "PRESENCIAL", summary: "s", attendance: "REALIZADA", status: "ENVIADA" as const };
+
+    await expect(logSession({ ...base, date: new Date("2026-12-09") }, perUser.id, true)).rejects.toThrow(/cerrado/);
+    await expect(
+      logSession({ ...base, date: new Date("2026-12-11"), offlineDraftId: uid("d") }, perUser.id, true)
+    ).rejects.toThrow(/cerrado/);
+    await logSession({ ...base, date: new Date("2026-12-10"), offlineDraftId: uid("d") }, perUser.id, true);
+    await logSession({ ...base, date: new Date("2026-12-01"), offlineDraftId: uid("d") }, perUser.id, true);
+    expect(await prisma.sessionLog.count({ where: { paCaseId: paCase.id } })).toBe(2);
+  });
+
   it("SESS-08: enviar notifica a la coordinación con enlace a la bandeja de validación", async () => {
     const region = testRegion();
     const coord = await createCoordinator(region);

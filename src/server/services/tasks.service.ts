@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { recordAudit } from "./audit.service";
+import { CLOSED_CASE_MESSAGE, isCaseClosed } from "@/lib/case-status";
 
 export async function updateTaskStatus({
   taskId,
@@ -9,6 +10,7 @@ export async function updateTaskStatus({
   isDemo,
   contentJson,
   eventNote,
+  allowClosedCase = false,
 }: {
   taskId: string;
   toStatus:
@@ -30,6 +32,8 @@ export async function updateTaskStatus({
    * se guarda además como enlace entregado, así que una nota de historial no debe viajar por ahí.
    */
   eventNote?: string;
+  /** Solo para herramientas internas (historia de los casos demo): permite que el PER actúe en un caso cerrado. */
+  allowClosedCase?: boolean;
 }) {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
@@ -43,6 +47,8 @@ export async function updateTaskStatus({
   if (actor.role === "PER" && task.assignedToUserId !== actorId) {
     throw new Error("La tarea no está asignada al PER autenticado");
   }
+  // Caso cerrado: el PER ya no envía ni modifica actividades (lo enviado antes lo resuelve coordinación).
+  if (actor.role === "PER" && !allowClosedCase && isCaseClosed(task.paCase?.status)) throw new Error(CLOSED_CASE_MESSAGE);
   if (
     actor.role === "COORDINATOR" &&
     (!actor.regionId || actor.regionId !== task.regionId)

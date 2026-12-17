@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { createNotificationWithPush } from "@/server/services/push.service";
 import { ensureCurrentStageTasks } from "@/server/services/itinerary.service";
 import { recordAudit } from "./audit.service";
+import { CLOSED_CASE_MESSAGE, chileDay, isCaseClosed } from "@/lib/case-status";
 
 export interface CreateSessionLogInput {
   paCaseId: string;
@@ -31,6 +32,16 @@ export async function logSession(input: CreateSessionLogInput, actorId: string, 
     const perProfile = await tx.pERProfile.findUnique({ where: { userId: actorId } });
     if (!perProfile || paCase.perId !== perProfile.id) {
       throw new Error("El caso no está asignado al PER autenticado");
+    }
+
+    // Caso cerrado: no admite bitácoras nuevas. Excepción: un borrador hecho sin conexión cuya sesión
+    // ocurrió el día del cierre o antes (el caso seguía activo; solo se sincronizó tarde).
+    if (isCaseClosed(paCase.status)) {
+      const sessionDay = input.date.toISOString().slice(0, 10); // el formulario envía AAAA-MM-DD (medianoche UTC)
+      const closedDay = chileDay(paCase.stageEnteredAt);
+      if (!input.offlineDraftId || sessionDay > closedDay) {
+        throw new Error(CLOSED_CASE_MESSAGE);
+      }
     }
 
     if (input.offlineDraftId) {

@@ -143,9 +143,10 @@ async function fillCase(paCase: DemoCase): Promise<number> {
             ? { goals: demoGoalRows(variant) }
             : demoTaskContent(step.activityKey, variant, date);
       if (!fieldValues) throw new Error(`Sin contenido demo para ${step.activityKey}`);
-      await submitItineraryStep({ taskId: task.id, actorId: perUserId, isDemo: true, fieldValues });
+      // Los casos demo egresados también reciben historia: es un relleno interno, no un registro del PER.
+      await submitItineraryStep({ taskId: task.id, actorId: perUserId, isDemo: true, fieldValues, allowClosedCase: true });
     } else {
-      await updateTaskStatus({ taskId: task.id, toStatus: "ENVIADA", note: DEMO_SURVEY_URL, actorId: perUserId, isDemo: true });
+      await updateTaskStatus({ taskId: task.id, toStatus: "ENVIADA", note: DEMO_SURVEY_URL, actorId: perUserId, isDemo: true, allowClosedCase: true });
     }
     await updateTaskStatus({ taskId: task.id, toStatus: "VALIDADA", actorId: coordinator.id, isDemo: true });
 
