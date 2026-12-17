@@ -22,6 +22,15 @@ export const MIN_SESSIONS_FOR_INTERMEDIATE_EVALUATION = 5;
 // Actividad 4: la meta de cada objetivo se expresa como semana del acompañamiento (1 = primera).
 export const MAX_PLAN_WEEK = 52;
 
+/** Días sin bitácora registrada para que un caso activo genere una "Alerta de seguimiento" (cualquier etapa). */
+export const DAYS_WITHOUT_SESSION_ALERT = 7;
+
+/**
+ * Tras cerrar una alerta con una nota de seguimiento, la misma alerta (mismo tipo y caso o actividad) no se vuelve
+ * a crear antes de estos días aunque el problema siga. Pasado el plazo, si sigue, reaparece.
+ */
+export const ALERT_RESOLUTION_QUIET_DAYS = 7;
+
 // Días sin supervisión técnica antes de que la dotación PER pase a amarillo/rojo
 // en /coordinacion/supervisiones.
 export const SUPERVISION_ALERT_DAYS = {

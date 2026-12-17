@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-17 (ampliado; cierre de casos y reingreso) · Base: `respaldos/pruebas-flujo.db` (desde `respaldos/pruebas-flujo-virgen.db`) · Plan: `docs/PlanPruebasFlujo.md`
 
-**Escenarios: 107 (57 base + 32 ampliados + 18 de cierre y reingreso) · Pasan: 104 · Fallan: 3 (sondas C06, G01, G02 = hallazgos pendientes).** Unitarias: 85/85. Ninguna prueba tocó `respaldos/local-turso.db` ni Turso.
+**Escenarios: 111 (57 base + 32 ampliados + 22 de cierre, reingreso y alertas) · Pasan: 108 · Fallan: 3 (sondas C06, G01, G02 = hallazgos pendientes).** Unitarias: 87/87. Ninguna prueba tocó `respaldos/local-turso.db` ni Turso.
 
 ## Hallazgos
 
@@ -21,6 +21,13 @@ Observaciones (no fallan, pero conviene saberlas):
 - D10: retroceder etapa (Conexión → Vinculación) funciona en el servicio y retoma la primera actividad pendiente, pero la app no tiene botón para hacerlo; además las actividades que quedaron de la etapa abandonada siguen pendientes (`PA-MET-006` tiene Act. 5 Final pendiente estando en Conexión).
 - Forzar el avance de etapa deja pendientes las actividades no hechas de la etapa anterior (`PA-MET-002`/`-003`). En pantalla (2026-12-17) el visor dice "complétala en el formulario de arriba", pero arriba se muestra la actividad de la etapa actual: el PER no tiene dónde completar esa actividad pendiente.
 - "Congelar" hoy solo existe como snapshot de reportes (G03, funciona). Congelar/continuar un caso no está implementado en la app.
+
+## Alertas del panel de coordinación (S): 4/4 pasan
+
+- Corregido (2026-12-17): las alertas cerradas con nota reaparecían en la siguiente carga del resumen regional (la regla solo miraba alertas abiertas). Ahora una alerta cerrada no vuelve antes de 7 días.
+- "Alerta de seguimiento" a los 7 días sin bitácora, en cualquier etapa (antes 10 o 14 según la etapa).
+- Panel compacto: un desplegable con un renglón por caso (código, PER, gravedad); al tocarlo muestra cada alerta con qué pasa y desde cuándo, y una nota cierra todas las del caso.
+- Cerrar alertas exige ser coordinación de la región o administración (antes cualquier coordinación podía cerrar una alerta de otra región).
 
 ## Cierre de casos y reingreso (P, R): 18/18 pasan
 

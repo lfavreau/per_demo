@@ -2,10 +2,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import AppShell from "@/components/shell/AppShell";
-import { resolveAlertAction } from "@/app/actions/coordinator";
-import { checkAllAlertRules } from "@/server/services/alerts.service";
-import { mapAlertTypeToLabel } from "@/lib/nomenclatures";
-import { REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
+import { checkAllAlertRules, getOpenAlertGroups } from "@/server/services/alerts.service";
+import AlertGroupsPanel from "@/components/coordinator/AlertGroupsPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -56,10 +54,7 @@ export default async function CoordinatorPage({
   });
 
   // 4. Fetch open methodological support alerts for the region
-  const activeAlerts = await prisma.alert.findMany({
-    where: { regionId: user.regionId, status: "ABIERTA", isDemo },
-    orderBy: { createdAt: "desc" },
-  });
+  const alertGroups = await getOpenAlertGroups(user.regionId, isDemo);
 
   return (
     <AppShell user={user}>
@@ -161,46 +156,7 @@ export default async function CoordinatorPage({
         </div>
 
         {/* Methodological support panel */}
-        <div className="p-6 bg-card border border-border rounded-2xl shadow-sm space-y-4">
-          <div>
-            <h3 className="font-bold text-sm text-slate-800">Casos que Requieren Apoyo Metodológico</h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Alertas abiertas por atraso o inactividad. Registra la nota de seguimiento para cerrarlas.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {activeAlerts.map((alert) => (
-              <div key={alert.id} className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
-                <div className="flex justify-between items-center text-[10px]">
-                  <span className="font-bold text-slate-900">
-                    {mapAlertTypeToLabel(alert.type)}
-                  </span>
-                </div>
-                <form action={resolveAlertAction} className="space-y-2">
-                  <input type="hidden" name="alertId" value={alert.id} />
-                  <textarea
-                    name="note"
-                    placeholder="Registrar notas de apoyo o resolución..."
-                    required={REQUIRE_TEXT_FIELDS}
-                    rows={3}
-                    className="w-full p-2 bg-white border border-slate-200 rounded-lg text-[10px] outline-none focus:border-primary resize-none"
-                  ></textarea>
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      className="py-1 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded text-[9px] font-semibold cursor-pointer"
-                    >
-                      Guardar Registro
-                    </button>
-                  </div>
-                </form>
-              </div>
-            ))}
-            {activeAlerts.length === 0 && (
-              <p className="col-span-full text-xs text-slate-450 py-4 text-center">✔️ Todos los acompañamientos al día.</p>
-            )}
-          </div>
-        </div>
+        <AlertGroupsPanel groups={alertGroups} />
 
       </div>
     </AppShell>

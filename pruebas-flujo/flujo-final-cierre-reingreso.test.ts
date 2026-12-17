@@ -7,7 +7,7 @@ import * as coord from "@/app/actions/coordinator";
 import * as itin from "@/app/actions/itinerary";
 import * as per from "@/app/actions/per";
 import { getCaseActivityHistory } from "@/server/services/itinerary.service";
-import { checkAllAlertRules } from "@/server/services/alerts.service";
+import { checkAllAlertRules, getOpenAlertGroups } from "@/server/services/alerts.service";
 import { getCaseLineage } from "@/server/services/reentry.service";
 import { chileDay } from "@/lib/case-status";
 import {
@@ -31,8 +31,10 @@ import {
   registrarPersona,
   tarea,
   transicion,
+  ultimaBitacora,
   usuario,
   validar,
+  validarBitacora,
 } from "./utilidades";
 
 const A: Record<string, U> = {};
@@ -290,5 +292,52 @@ describe("R. Reingreso: caso nuevo con vínculo opcional al acompañamiento ante
       previousCaseId: null,
       previousCaseRef: `${code} (caso borrado)`,
     });
+  });
+});
+
+describe("S. Alertas del panel de coordinación: por caso, 7 días, una nota cierra todo", () => {
+  test("S01 una semana sin bitácora: el caso aparece con sus alertas y el detalle de desde cuándo", async () => {
+    // Sol-T (activo, sin bitácoras) empezó hace 8 días; su primer encuentro venció.
+    const hace = (d: number) => new Date(Date.now() - d * 86_400_000);
+    await prisma.pACase.update({ where: { id: K.sol }, data: { startDate: hace(8), createdAt: hace(8) } });
+    const pe = (await tarea(K.sol, "PRIMER_ENCUENTRO_REFLEXION"))!;
+    await prisma.task.update({ where: { id: pe.id }, data: { dueDate: hace(1) } });
+    await checkAllAlertRules(false);
+
+    const grupos = await getOpenAlertGroups("Tarapacá", false);
+    const g = grupos.find((x) => x.caseId === K.sol)!;
+    expect(g.caseCode).toBe((await caso(K.sol)).code);
+    expect(g.perName).toBe("PER per.tara2");
+    expect(g.alerts.map((a) => a.type).sort()).toEqual(["CASO_SIN_SESION", "TAREA_ATRASADA"]);
+    expect(g.alerts.find((a) => a.type === "CASO_SIN_SESION")!.detail).toContain("(8 días)");
+    expect(g.alerts.find((a) => a.type === "TAREA_ATRASADA")!.detail).toContain("Primer encuentro");
+    // Los casos cerrados de la región no aparecen
+    expect(grupos.some((x) => [K.pia, K.quena, K.pia2, K.pia3].includes(x.caseId!))).toBe(false);
+  });
+
+  test("S02 coordinación de otra región no puede cerrarlas", async () => {
+    como(await usuario("coord.metro@per2026.cl"));
+    expect(errorDe(await redir(coord.resolveCaseAlertsAction(fd({ caseId: K.sol, note: "x" }))))).toContain("otra región");
+    expect(await prisma.alert.count({ where: { paCaseId: K.sol, status: "ABIERTA" } })).toBe(2);
+  });
+
+  test("S03 una nota cierra las dos alertas y no reaparecen al recargar el panel", async () => {
+    como(A.coord);
+    expect(await redir(coord.resolveCaseAlertsAction(fd({ caseId: K.sol, note: "llamé al PER" })))).toBeNull();
+    expect(await prisma.alert.count({ where: { paCaseId: K.sol, status: "ABIERTA" } })).toBe(0);
+    expect(await prisma.alert.count({ where: { paCaseId: K.sol, status: "RESUELTA", resolutionNote: "llamé al PER" } })).toBe(2);
+    await checkAllAlertRules(false); // lo que hace el resumen regional en cada carga
+    expect(await prisma.alert.count({ where: { paCaseId: K.sol, status: "ABIERTA" } })).toBe(0);
+    expect((await getOpenAlertGroups("Tarapacá", false)).some((x) => x.caseId === K.sol)).toBe(false);
+  });
+
+  test("S04 una bitácora nueva deja al caso fuera de la regla de 7 días", async () => {
+    await prisma.alert.updateMany({ where: { paCaseId: K.sol }, data: { updatedAt: new Date(Date.now() - 8 * 86_400_000) } });
+    expect((await bitacora(A.t2, K.sol)) as any).toMatchObject({ success: true });
+    await validarBitacora(A.coord, (await ultimaBitacora(K.sol)).id);
+    await checkAllAlertRules(false);
+    expect(await prisma.alert.count({ where: { paCaseId: K.sol, type: "CASO_SIN_SESION", status: "ABIERTA" } })).toBe(0);
+    // La actividad sigue vencida y ya pasó la semana desde la nota: esa sí vuelve.
+    expect(await prisma.alert.count({ where: { paCaseId: K.sol, type: "TAREA_ATRASADA", status: "ABIERTA" } })).toBe(1);
   });
 });

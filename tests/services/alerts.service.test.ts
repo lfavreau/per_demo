@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { prisma } from "@/lib/db";
-import { checkAllAlertRules, resolveAlert } from "@/server/services/alerts.service";
+import { checkAllAlertRules, getOpenAlertGroups, resolveAlert, resolveCaseAlerts } from "@/server/services/alerts.service";
 import { createCoordinator, createPer, createAdHocInstrument, uid, testRegion } from "../helpers/fixtures";
 
 function daysAgo(n: number): Date {
@@ -33,17 +33,17 @@ async function createRawCase(
 }
 
 describe("alerts.service — checkAllAlertRules", () => {
-  it("ALRT-01: caso sin sesiones supera el umbral de la etapa (14 días en Conexión)", async () => {
+  it("ALRT-01: una semana (7 días) sin bitácora genera alerta de seguimiento; 6 días no", async () => {
     const region = testRegion();
     const coord = await createCoordinator(region);
     const { profile: per } = await createPer(region);
     const { profile: per2 } = await createPer(region);
     const staleCase = await createRawCase(region, per.id, coord.id, {
-      lastSessionDate: daysAgo(15),
+      lastSessionDate: daysAgo(7),
       startDate: daysAgo(30),
     });
     const freshCase = await createRawCase(region, per2.id, coord.id, {
-      lastSessionDate: daysAgo(13),
+      lastSessionDate: daysAgo(6),
       startDate: daysAgo(20),
     });
 
@@ -166,5 +166,51 @@ describe("alerts.service — resolveAlert", () => {
 
     const audit = await prisma.auditLog.findFirst({ where: { entityId: alert.id, action: "RESOLVE_ALERT" } });
     expect(audit).not.toBeNull();
+  });
+
+  it("ALRT-10: cerrada con nota no reaparece por 7 días aunque el problema siga; después sí", async () => {
+    const region = testRegion();
+    const coord = await createCoordinator(region);
+    const { profile: per } = await createPer(region);
+    const staleCase = await createRawCase(region, per.id, coord.id, { lastSessionDate: daysAgo(20) });
+    await checkAllAlertRules(true);
+    const alert = await prisma.alert.findFirstOrThrow({ where: { paCaseId: staleCase.id, type: "CASO_SIN_SESION" } });
+    await resolveAlert(alert.id, "hablé con el PER", coord.id, true);
+
+    await checkAllAlertRules(true);
+    expect(await prisma.alert.count({ where: { paCaseId: staleCase.id, type: "CASO_SIN_SESION", status: "ABIERTA" } })).toBe(0);
+
+    // Pasan 8 días desde la nota y sigue sin bitácora: vuelve.
+    await prisma.$executeRawUnsafe(`UPDATE "Alert" SET "updatedAt" = ? WHERE "id" = ?`, daysAgo(8).toISOString(), alert.id);
+    await checkAllAlertRules(true);
+    expect(await prisma.alert.count({ where: { paCaseId: staleCase.id, type: "CASO_SIN_SESION", status: "ABIERTA" } })).toBe(1);
+  });
+
+  it("ALRT-11: una nota cierra todas las alertas del caso; otra región no puede", async () => {
+    const region = testRegion();
+    const coord = await createCoordinator(region);
+    const outsider = await createCoordinator(testRegion());
+    const { profile: per } = await createPer(region);
+    const paCase = await createRawCase(region, per.id, coord.id, { lastSessionDate: daysAgo(20) });
+    await prisma.alert.create({ data: { type: "TAREA_ATRASADA", severity: "CRITICA", regionId: region, paCaseId: paCase.id, isDemo: true } });
+    await checkAllAlertRules(true);
+    expect(await prisma.alert.count({ where: { paCaseId: paCase.id, status: "ABIERTA" } })).toBe(2);
+
+    const groups = await getOpenAlertGroups(region, true);
+    const g = groups.find((x) => x.caseId === paCase.id)!;
+    expect(g.alerts.length).toBe(2);
+    expect(g.worstSeverity).toBe("CRITICA");
+    expect(g.alerts.find((a) => a.type === "CASO_SIN_SESION")!.detail).toMatch(/Sin bitácora desde el .* \(20 días\)/);
+
+    await expect(resolveCaseAlerts({ caseId: paCase.id }, "x", outsider.id, true)).rejects.toThrow(/otra región/);
+    const alert = await prisma.alert.findFirstOrThrow({ where: { paCaseId: paCase.id } });
+    await expect(resolveAlert(alert.id, "x", outsider.id, true)).rejects.toThrow(/otra región/);
+
+    expect(await resolveCaseAlerts({ caseId: paCase.id }, "seguimiento hecho", coord.id, true)).toEqual({ resolved: 2 });
+    const after = await prisma.alert.findMany({ where: { paCaseId: paCase.id } });
+    expect(after.every((a) => a.status === "RESUELTA" && a.resolutionNote === "seguimiento hecho")).toBe(true);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityId: paCase.id, action: "RESOLVE_ALERT" } });
+    expect(audit.role).toBe("COORDINATOR");
+    expect(JSON.parse(audit.newValue!).alerts).toBe(2);
   });
 });

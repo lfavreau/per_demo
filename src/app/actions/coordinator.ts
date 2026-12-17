@@ -6,7 +6,7 @@ import { isNextRedirect } from "@/lib/next-errors";
 import { createCaseFromCandidate, deletePersona, reassignCase, transitionCaseStatus } from "@/server/services/cases.service";
 import { resolveReentryLink, type ReentryLink } from "@/server/services/reentry.service";
 import { validateSession, returnSession } from "@/server/services/sessions.service";
-import { resolveAlert } from "@/server/services/alerts.service";
+import { resolveAlert, resolveCaseAlerts } from "@/server/services/alerts.service";
 import { cancelWithdrawal, ensureWithdrawalStep } from "@/server/services/itinerary.service";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -140,6 +140,29 @@ export async function returnSessionAction(formData: FormData): Promise<void> {
 // La validación/devolución de hitos del itinerario se hace vía validateItineraryStepAction /
 // returnItineraryStepAction (src/app/actions/itinerary.ts) — esas además desbloquean el
 // siguiente paso del itinerario (ensureCurrentStageTasks), cosa que estas dos no hacían.
+
+/** Cierra con una nota todas las alertas abiertas de un caso (o una alerta suelta sin caso). */
+export async function resolveCaseAlertsAction(formData: FormData): Promise<void> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "COORDINATOR" && user.role !== "ADMIN") throw new Error("No autorizado");
+
+  const caseId = String(formData.get("caseId") || "") || null;
+  const alertId = String(formData.get("alertId") || "") || null;
+  const note = String(formData.get("note") || "").trim();
+  const back = user.role === "ADMIN" ? "/admin" : "/coordinacion";
+  if (REQUIRE_TEXT_FIELDS && !note) redirect(`${back}?error=${encodeURIComponent("Escribe la nota de seguimiento.")}`);
+
+  try {
+    await resolveCaseAlerts({ caseId, alertId }, note, user.id, user.isDemo);
+    revalidatePath("/coordinacion");
+    revalidatePath("/admin");
+  } catch (err) {
+    if (isNextRedirect(err)) throw err;
+    const message = err instanceof Error ? err.message : "No se pudieron cerrar las alertas";
+    redirect(`${back}?error=${encodeURIComponent(message)}`);
+  }
+}
 
 export async function resolveAlertAction(formData: FormData): Promise<void> {
   const user = await getCurrentUser();

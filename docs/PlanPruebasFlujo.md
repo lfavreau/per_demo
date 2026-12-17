@@ -175,6 +175,15 @@ a un caso fuera de la app o anterior a ella (sin nombre ni RUN).
 - R08 No se puede vincular un caso de la misma persona (evita ciclos).
 - R09 Si se borra el caso anterior, el vínculo queda como referencia con su código.
 
+### S. Alertas del panel de coordinación
+Regla: una semana (7 días) sin bitácora genera "Alerta de seguimiento" en cualquier etapa. El panel muestra un
+renglón por caso (desplegable) con el detalle de cada alerta; una nota de seguimiento cierra todas las del caso y no
+reaparecen hasta 7 días después si el problema sigue. Solo coordinación de la región o administración las cierra.
+- S01 Caso con 8 días sin bitácora y una actividad vencida: un grupo con sus 2 alertas, PER y desde cuándo; los casos cerrados no aparecen.
+- S02 Coordinación de otra región no puede cerrarlas.
+- S03 Una nota cierra las dos y no reaparecen al recargar el panel.
+- S04 Una bitácora nueva saca al caso de la regla de 7 días; la actividad vencida vuelve a alertar pasada la semana.
+
 ### I. Revisión de pantallas
 - I01 Batería `scripts/probar-todo.ts --db respaldos/pruebas-flujo.db` (tipos, lint, unitarias, build y todas las pantallas por rol) sobre una copia.
 - I02 Recorrido manual en el navegador como Admin, Coordinación y PER sobre la base con los casos de prueba.
