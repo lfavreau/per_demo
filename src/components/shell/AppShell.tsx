@@ -182,10 +182,12 @@ export default function AppShell({ children, user }: AppShellProps) {
       { name: "Acompañamientos", path: "/coordinacion/casos", icon: "🤝" },
       { name: "Validación", path: "/coordinacion/alertas", icon: "✓" },
       { name: "Supervisiones", path: "/coordinacion/supervisiones", icon: "🗓️" },
+      { name: "Guía", path: "/guia/coordinacion", icon: "📖" },
     ],
     PER: [
       { name: "Mi Agenda", path: "/per", icon: "📅" },
       { name: "Avisos", path: "/per/avisos", icon: "🔔" },
+      { name: "Guía", path: "/guia/per", icon: "📖" },
     ],
   };
 
@@ -282,7 +284,7 @@ export default function AppShell({ children, user }: AppShellProps) {
               <h2 className="hidden md:block font-bold text-lg text-slate-800">
                 {pathname === "/admin" || pathname === "/coordinacion" || pathname === "/per"
                   ? "Panel de Control"
-                  : currentMenu.find((m) => m.path === pathname)?.name || "Detalle"}
+                  : currentMenu.find((m) => m.path === pathname || (m.path.startsWith("/guia") && pathname.startsWith("/guia")))?.name || "Detalle"}
               </h2>
               {/* Tras "PER APP" en móvil y tras el título de la vista en escritorio. */}
               {user.isDemo && (

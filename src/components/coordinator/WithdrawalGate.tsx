@@ -14,12 +14,26 @@ interface WithdrawalStepView {
   contentJson?: string | null;
 }
 
+/** Acciones del retiro. Por defecto son las reales; la guía interactiva pasa unas simuladas. */
+export interface WithdrawalActions {
+  ensure: (caseId: string) => Promise<unknown>;
+  validate: (taskId: string) => Promise<unknown>;
+  returnStep: (formData: FormData) => Promise<unknown>;
+  close: (formData: FormData) => void | Promise<void>;
+  cancel: (caseId: string) => Promise<{ ok: boolean; message: string }>;
+}
+
 interface WithdrawalGateProps {
   caseId: string;
   withdrawalStep: WithdrawalStepView | null;
+  actions?: Partial<Omit<WithdrawalActions, "cancel">>;
 }
 
-export default function WithdrawalGate({ caseId, withdrawalStep }: WithdrawalGateProps) {
+export default function WithdrawalGate({ caseId, withdrawalStep, actions }: WithdrawalGateProps) {
+  const ensure = actions?.ensure ?? ensureWithdrawalStepAction;
+  const validate = actions?.validate ?? validateItineraryStepAction;
+  const returnStep = actions?.returnStep ?? returnItineraryStepAction;
+  const close = actions?.close ?? transitionCaseStatusAction;
   const [feedback, setFeedback] = useState("");
   const [isPending, startTransition] = useTransition();
   const [toStatus, setToStatus] = useState("RETIRO_VOLUNTARIO");
@@ -32,7 +46,7 @@ export default function WithdrawalGate({ caseId, withdrawalStep }: WithdrawalGat
         </p>
         <button
           type="button"
-          onClick={() => startTransition(() => ensureWithdrawalStepAction(caseId))}
+          onClick={() => startTransition(() => ensure(caseId) as Promise<void>)}
           disabled={isPending}
           className="w-full py-2 px-3 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-xl text-[11px] cursor-pointer text-center"
         >
@@ -88,7 +102,7 @@ export default function WithdrawalGate({ caseId, withdrawalStep }: WithdrawalGat
                     const fd = new FormData();
                     fd.append("taskId", withdrawalStep.taskId);
                     fd.append("feedback", feedback);
-                    await returnItineraryStepAction(fd);
+                    await returnStep(fd);
                     setFeedback("");
                   })
                 }
@@ -99,7 +113,7 @@ export default function WithdrawalGate({ caseId, withdrawalStep }: WithdrawalGat
               <button
                 type="button"
                 disabled={isPending}
-                onClick={() => startTransition(() => validateItineraryStepAction(withdrawalStep.taskId))}
+                onClick={() => startTransition(() => validate(withdrawalStep.taskId) as Promise<void>)}
                 className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg cursor-pointer"
               >
                 ✅ Validar
@@ -116,7 +130,7 @@ export default function WithdrawalGate({ caseId, withdrawalStep }: WithdrawalGat
   }
 
   return (
-    <form action={transitionCaseStatusAction} className="space-y-3 text-xs">
+    <form action={close} className="space-y-3 text-xs">
       <input type="hidden" name="caseId" value={caseId} />
 
       <div className="space-y-1">

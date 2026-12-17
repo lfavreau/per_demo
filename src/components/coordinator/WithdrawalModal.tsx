@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import ModalButton from "@/components/shared/ModalButton";
-import WithdrawalGate from "@/components/coordinator/WithdrawalGate";
+import WithdrawalGate, { type WithdrawalActions } from "@/components/coordinator/WithdrawalGate";
 import { cancelWithdrawalAction } from "@/app/actions/coordinator";
 
 interface WithdrawalModalProps {
@@ -15,10 +15,12 @@ interface WithdrawalModalProps {
     status: string;
     contentJson?: string | null;
   } | null;
+  /** Acciones inyectadas (por defecto, las reales). La guía interactiva pasa unas simuladas. */
+  actions?: Partial<WithdrawalActions>;
 }
 
 /** Deshace el inicio del retiro. Pide una segunda confirmación antes de borrar el formulario. */
-function CancelWithdrawal({ caseId, hasAnswers }: { caseId: string; hasAnswers: boolean }) {
+function CancelWithdrawal({ caseId, hasAnswers, cancel }: { caseId: string; hasAnswers: boolean; cancel: WithdrawalActions["cancel"] }) {
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -64,7 +66,7 @@ function CancelWithdrawal({ caseId, hasAnswers }: { caseId: string; hasAnswers: 
               disabled={isPending}
               onClick={() =>
                 startTransition(async () => {
-                  const result = await cancelWithdrawalAction(caseId);
+                  const result = await cancel(caseId);
                   setMessage({ ok: result.ok, text: result.message });
                   setConfirming(false);
                 })
@@ -84,7 +86,7 @@ function CancelWithdrawal({ caseId, hasAnswers }: { caseId: string; hasAnswers: 
  * Retiro / deserción en un modal. Sin retiro iniciado solo ofrece iniciarlo; con retiro iniciado
  * muestra el estado del formulario y, en el mismo modal, permite cancelar el retiro.
  */
-export default function WithdrawalModal({ caseId, caseCode, withdrawalStep }: WithdrawalModalProps) {
+export default function WithdrawalModal({ caseId, caseCode, withdrawalStep, actions }: WithdrawalModalProps) {
   const started = Boolean(withdrawalStep);
   return (
     <ModalButton
@@ -96,8 +98,8 @@ export default function WithdrawalModal({ caseId, caseCode, withdrawalStep }: Wi
           : undefined
       }
     >
-      <WithdrawalGate caseId={caseId} withdrawalStep={withdrawalStep} />
-      {withdrawalStep && <CancelWithdrawal caseId={caseId} hasAnswers={Boolean(withdrawalStep.contentJson)} />}
+      <WithdrawalGate caseId={caseId} withdrawalStep={withdrawalStep} actions={actions} />
+      {withdrawalStep && <CancelWithdrawal caseId={caseId} hasAnswers={Boolean(withdrawalStep.contentJson)} cancel={actions?.cancel ?? cancelWithdrawalAction} />}
     </ModalButton>
   );
 }

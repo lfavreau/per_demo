@@ -12,6 +12,8 @@ interface StageAdvanceButtonProps {
   gateSatisfied: boolean;
   missingTitles: string[];
   colorClass?: string;
+  /** Reemplaza la acción real del formulario (la guía interactiva pasa una simulada). */
+  formAction?: (formData: FormData) => void | Promise<void>;
 }
 
 export default function StageAdvanceButton({
@@ -22,13 +24,14 @@ export default function StageAdvanceButton({
   gateSatisfied,
   missingTitles,
   colorClass = "bg-blue-600 hover:bg-blue-700",
+  formAction,
 }: StageAdvanceButtonProps) {
   const [forceOpen, setForceOpen] = useState(false);
   const [forceReason, setForceReason] = useState("");
 
   if (gateSatisfied) {
     return (
-      <form action={transitionCaseStatusAction} className="space-y-3">
+      <form action={formAction ?? transitionCaseStatusAction} className="space-y-3">
         <input type="hidden" name="caseId" value={caseId} />
         <input type="hidden" name="toStatus" value={toStatus} />
         <input type="hidden" name="reason" value={reason} />
@@ -61,7 +64,7 @@ export default function StageAdvanceButton({
           Forzar avance de etapa
         </button>
       ) : (
-        <form action={transitionCaseStatusAction} className="space-y-2">
+        <form action={formAction ?? transitionCaseStatusAction} className="space-y-2">
           <input type="hidden" name="caseId" value={caseId} />
           <input type="hidden" name="toStatus" value={toStatus} />
           <input type="hidden" name="forceAdvance" value="on" />

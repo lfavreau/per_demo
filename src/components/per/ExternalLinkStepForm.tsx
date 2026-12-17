@@ -7,9 +7,11 @@ import { REQUIRE_TEXT_FIELDS } from "@/lib/program-config";
 interface ExternalLinkStepFormProps {
   taskId: string;
   title: string;
+  /** Acción que entrega el enlace (por defecto, la real). La guía pasa una simulada. */
+  submitAction?: (taskId: string, url: string) => Promise<{ success?: boolean; error?: string }>;
 }
 
-export default function ExternalLinkStepForm({ taskId, title }: ExternalLinkStepFormProps) {
+export default function ExternalLinkStepForm({ taskId, title, submitAction = submitTaskAction }: ExternalLinkStepFormProps) {
   const [url, setUrl] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [msg, setMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -18,7 +20,7 @@ export default function ExternalLinkStepForm({ taskId, title }: ExternalLinkStep
     e.preventDefault();
     setIsSubmitting(true);
     setMsg(null);
-    const res = await submitTaskAction(taskId, url);
+    const res = await submitAction(taskId, url);
     setIsSubmitting(false);
     if (res.success) {
       setMsg({ type: "success", text: "Enlace enviado a coordinación" });

@@ -26,6 +26,7 @@ El proyecto está construido sobre **Next.js (App Router)** utilizando la versi�
     ├── app/                    # Enrutamiento de la aplicación (App Router Groups por Rol)
     │   ├── (admin)/admin       # Panel y secciones del Súper Administrador
     │   ├── (auth)/login        # Control de acceso y sesiones
+    │   ├── (guia)/guia         # Guía interactiva de uso (PER y Coordinación): /guia/per, /guia/coordinacion. Ver sección "Guía interactiva" abajo
     │   ├── (coord)/coor...     # Panel y flujos del Coordinador Técnico Regional
     │   ├── (per)/per           # Panel móvil e itinerario del Par Especialista (PER)
     │   ├── actions/            # Acciones del Servidor (itinerary.ts, admin.ts, coordinator.ts, per.ts, auth.ts...)
@@ -157,3 +158,23 @@ Aplicación móvil PWA (diseño de un toque y carga veloz) pensada para el traba
 * **`RegistroAcompanamientoForm`**: formulario recurrente de la etapa Conexión (uno por encuentro, no un paso único). El selector de Objetivo se llena con `getCurrentGoalsForCase()`, que trae los `IAPGoal` vigentes (`isCurrent: true`) definidos en la Actividad 4. Sigue escribiendo al modelo `SessionLog`.
 * **`ExternalLinkStepForm`**: para instrumentos con `submissionMode: "EXTERNAL_LINK"` (ej. Encuesta de Satisfacción), donde el PER pega la URL del documento en vez de llenar un formulario nativo.
 * **Funcionamiento Offline**: ambos tipos de formulario almacenan borradores en `localStorage` si no hay internet, y los sincronizan con un toque al recuperar conectividad.
+
+---
+
+## Guía interactiva de uso
+
+Guía dentro de la app, con práctica en un sandbox. **Nunca escribe en la base de datos**: todo vive en memoria del navegador (el progreso, en `localStorage`, clave `per-guia-progreso-v1`).
+
+- `src/app/(guia)/guia/`: rutas `/guia`, `/guia/per[/capitulo]`, `/guia/coordinacion[/capitulo]`.
+- `src/lib/guia/`: lógica pura sin React ni Prisma.
+  - `simulador.ts`: motor con las mismas reglas y mensajes que los servicios reales.
+  - `escenarios.ts`: estados iniciales de los ejercicios.
+  - `ingreso.ts`: registro de ingresos y reingreso.
+  - `vistas.ts`: adapta el estado del simulador a lo que esperan las pantallas.
+  - `ejercicios.ts`: ejercicios y sus metas verificables.
+  - `contenido-per.ts` y `contenido-coord.ts`: los capítulos.
+  - `progreso.ts`: progreso.
+- `src/components/guia/`: capítulo, ayudas (`Tip`), práctica (`Practica.tsx`), `SandboxProvider` y `sandbox/` (pantallas reales con acciones inyectadas, o réplicas marcadas «mantener sincronizada»).
+- Los componentes reales reciben props opcionales (`actions`, `submitAction`, `formAction`, `sandbox`) que por defecto conservan su comportamiento.
+- Reglas verificadas contra el código: `docs/guia/reglas-verificadas.md`. Plan: `docs/PlanGuiaInteractiva.md`.
+- Pruebas: `tests/guia/`.

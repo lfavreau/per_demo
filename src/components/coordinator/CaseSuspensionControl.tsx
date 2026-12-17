@@ -10,19 +10,21 @@ interface CaseSuspensionControlProps {
   /** Etapa del caso (a la que vuelve al retomarlo). */
   stage: string;
   stageLabel: string;
+  /** Reemplaza la acción real del formulario (la guía interactiva pasa una simulada). */
+  formAction?: (formData: FormData) => void | Promise<void>;
 }
 
 /**
  * Suspender (congelar) un caso activo por una pausa temporal, o retomarlo en su misma etapa.
  * Suspender exige motivo; retomar recalcula los plazos de lo pendiente (servidor).
  */
-export default function CaseSuspensionControl({ caseId, mode, stage, stageLabel }: CaseSuspensionControlProps) {
+export default function CaseSuspensionControl({ caseId, mode, stage, stageLabel, formAction }: CaseSuspensionControlProps) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
 
   if (mode === "resume") {
     return (
-      <form action={transitionCaseStatusAction} className="space-y-2">
+      <form action={formAction ?? transitionCaseStatusAction} className="space-y-2">
         <input type="hidden" name="caseId" value={caseId} />
         <input type="hidden" name="toStatus" value={stage} />
         <input type="hidden" name="reason" value="Caso retomado tras la suspensión" />
@@ -47,7 +49,7 @@ export default function CaseSuspensionControl({ caseId, mode, stage, stageLabel 
   }
 
   return (
-    <form action={transitionCaseStatusAction} className="space-y-2 p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+    <form action={formAction ?? transitionCaseStatusAction} className="space-y-2 p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs">
       <input type="hidden" name="caseId" value={caseId} />
       <input type="hidden" name="toStatus" value="SUSPENDIDA" />
       <p className="font-bold text-slate-800">Suspender el caso</p>

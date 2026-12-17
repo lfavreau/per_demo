@@ -33,6 +33,12 @@ interface StageItineraryBoardProps {
   metaLine: string;
   steps: ItineraryStepStateView[];
   domainPriorities?: Record<string, string>;
+  /** Acciones inyectadas (por defecto, las reales). La guía pasa acciones simuladas. */
+  submitAction?: React.ComponentProps<typeof NativeInstrumentForm>["submitAction"];
+  linkAction?: React.ComponentProps<typeof ExternalLinkStepForm>["submitAction"];
+  /** Modo práctica: sin borradores en el dispositivo. */
+  sandbox?: boolean;
+  onDraftSaved?: (taskId: string, fieldValues: Record<string, unknown>) => void;
 }
 
 export default function StageItineraryBoard({
@@ -43,6 +49,10 @@ export default function StageItineraryBoard({
   metaLine,
   steps,
   domainPriorities = {},
+  submitAction,
+  linkAction,
+  sandbox,
+  onDraftSaved,
 }: StageItineraryBoardProps) {
   const [showCompleted, setShowCompleted] = useState(false);
 
@@ -102,6 +112,7 @@ export default function StageItineraryBoard({
                   buttonClassName="py-2 px-4 bg-pink-600 hover:bg-pink-700 text-white font-bold rounded-xl text-xs cursor-pointer"
                 >
                   <NativeInstrumentForm
+                    key={s.taskId}
                     taskId={s.taskId!}
                     caseId={caseId}
                     title={s.title}
@@ -110,6 +121,9 @@ export default function StageItineraryBoard({
                     existingContentJson={s.contentJson}
                     domainPriorities={domainPriorities}
                     submitLabel="Guardar cambios"
+                    submitAction={submitAction}
+                    sandbox={sandbox}
+                    onDraftSaved={(v) => onDraftSaved?.(s.taskId!, v)}
                   />
                 </ModalButton>
               )}
@@ -137,7 +151,7 @@ export default function StageItineraryBoard({
 
           const stepDef = getStepByActivityKey(current.activityKey);
           if (current.submissionMode === "EXTERNAL_LINK") {
-            return <ExternalLinkStepForm taskId={current.taskId!} title={current.title} />;
+            return <ExternalLinkStepForm taskId={current.taskId!} title={current.title} submitAction={linkAction} />;
           }
           return (
             <div className="space-y-3">
@@ -148,6 +162,7 @@ export default function StageItineraryBoard({
                 </div>
               )}
               <NativeInstrumentForm
+                key={current.taskId}
                 taskId={current.taskId!}
                 caseId={caseId}
                 title={current.title}
@@ -155,6 +170,9 @@ export default function StageItineraryBoard({
                 fields={stepDef?.fields ?? []}
                 existingContentJson={current.status === "DEVUELTA" ? current.contentJson : null}
                 domainPriorities={domainPriorities}
+                submitAction={submitAction}
+                sandbox={sandbox}
+                onDraftSaved={(v) => onDraftSaved?.(current.taskId!, v)}
               />
             </div>
           );

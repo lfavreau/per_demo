@@ -16,7 +16,17 @@ const SEVERITY_LABEL: Record<string, string> = { CRITICA: "Crítica", ALTA: "Alt
  * Panel de alertas de coordinación, compacto: un desplegable con un renglón por caso; al hacer clic en un caso se
  * despliegan sus alertas (qué pasa y desde cuándo) y una sola nota de seguimiento las cierra todas.
  */
-export default function AlertGroupsPanel({ groups }: { groups: AlertGroup[] }) {
+export default function AlertGroupsPanel({
+  groups,
+  formAction,
+  sandbox = false,
+}: {
+  groups: AlertGroup[];
+  /** Reemplaza la acción real del formulario (la guía interactiva pasa una simulada). */
+  formAction?: (formData: FormData) => void | Promise<void>;
+  /** Modo práctica: oculta el enlace que sale hacia la pantalla real del caso. */
+  sandbox?: boolean;
+}) {
   const total = groups.reduce((n, g) => n + g.alerts.length, 0);
 
   if (groups.length === 0) {
@@ -68,7 +78,7 @@ export default function AlertGroupsPanel({ groups }: { groups: AlertGroup[] }) {
                     </li>
                   ))}
                 </ul>
-                <form action={resolveCaseAlertsAction} className="space-y-2">
+                <form action={formAction ?? resolveCaseAlertsAction} className="space-y-2">
                   {g.caseId ? (
                     <input type="hidden" name="caseId" value={g.caseId} />
                   ) : (
@@ -83,7 +93,7 @@ export default function AlertGroupsPanel({ groups }: { groups: AlertGroup[] }) {
                     className="w-full p-2 bg-white border border-slate-200 rounded-lg text-[11px] outline-none focus:border-blue-500 resize-none"
                   />
                   <div className="flex items-center justify-between gap-2">
-                    {g.caseCode ? (
+                    {g.caseCode && !sandbox ? (
                       <a href={`/coordinacion/casos?caseCode=${g.caseCode}`} className="text-blue-700 font-bold hover:underline">
                         Ver caso →
                       </a>

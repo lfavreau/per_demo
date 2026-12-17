@@ -29,9 +29,16 @@ interface SessionLog {
 interface SessionValidationQueueProps {
   pendingSessions: SessionLog[];
   highlightSessionId?: string;
+  /** Acciones inyectadas (por defecto, las reales). La guía interactiva pasa unas simuladas. */
+  actions?: {
+    validate: (sessionId: string) => Promise<unknown>;
+    returnSession: (formData: FormData) => Promise<unknown>;
+  };
 }
 
-export default function SessionValidationQueue({ pendingSessions, highlightSessionId }: SessionValidationQueueProps) {
+export default function SessionValidationQueue({ pendingSessions, highlightSessionId, actions }: SessionValidationQueueProps) {
+  const validate = actions?.validate ?? validateSessionAction;
+  const returnSession = actions?.returnSession ?? returnSessionAction;
   const [selectedSession, setSelectedSession] = useState<SessionLog | null>(null);
   const [feedback, setFeedback] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -46,7 +53,7 @@ export default function SessionValidationQueue({ pendingSessions, highlightSessi
 
   const handleApprove = (sessionId: string) => {
     startTransition(async () => {
-      await validateSessionAction(sessionId);
+      await validate(sessionId);
       setSelectedSession(null);
     });
   };
@@ -57,7 +64,7 @@ export default function SessionValidationQueue({ pendingSessions, highlightSessi
       const formData = new FormData();
       formData.append("sessionId", sessionId);
       formData.append("feedback", feedback);
-      await returnSessionAction(formData);
+      await returnSession(formData);
       setSelectedSession(null);
       setFeedback("");
     });

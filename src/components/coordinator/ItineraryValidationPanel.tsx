@@ -24,6 +24,14 @@ export interface ItineraryStepStateView {
   optional: boolean;
 }
 
+/** Acciones del panel. Por defecto son las reales; la guía interactiva pasa unas simuladas que no escriben en la base. */
+export interface ItineraryValidationActions {
+  validate: (taskId: string) => Promise<unknown>;
+  returnStep: (formData: FormData) => Promise<unknown>;
+  markNotApplicable: (taskId: string, reason: string) => Promise<unknown>;
+  triggerIntermediate: (caseId: string) => Promise<unknown>;
+}
+
 interface ItineraryValidationPanelProps {
   caseId: string;
   stageLabel: string;
@@ -31,9 +39,17 @@ interface ItineraryValidationPanelProps {
   stageKey?: string;
   steps: ItineraryStepStateView[];
   continuousStep?: { activityKey: string; title: string; validatedSessionLogCount?: number } | null;
+  actions?: Partial<ItineraryValidationActions>;
 }
 
-export default function ItineraryValidationPanel({ caseId, stageLabel, stageKey, steps, continuousStep }: ItineraryValidationPanelProps) {
+export default function ItineraryValidationPanel({ caseId, stageLabel, stageKey, steps, continuousStep, actions }: ItineraryValidationPanelProps) {
+  const act: ItineraryValidationActions = {
+    validate: validateItineraryStepAction,
+    returnStep: returnItineraryStepAction,
+    markNotApplicable: markStepNotApplicableAction,
+    triggerIntermediate: triggerIntermediateEvaluationAction,
+    ...actions,
+  };
   const [feedbackByTask, setFeedbackByTask] = useState<Record<string, string>>({});
   const [notApplicableReasonByTask, setNotApplicableReasonByTask] = useState<Record<string, string>>({});
   const [showNotApplicableForm, setShowNotApplicableForm] = useState(false);
@@ -49,13 +65,13 @@ export default function ItineraryValidationPanel({ caseId, stageLabel, stageKey,
 
   const handleTriggerIntermediateEvaluation = () => {
     startTransition(async () => {
-      await triggerIntermediateEvaluationAction(caseId);
+      await act.triggerIntermediate(caseId);
     });
   };
 
   const handleValidate = (taskId: string) => {
     startTransition(async () => {
-      await validateItineraryStepAction(taskId);
+      await act.validate(taskId);
       setShowDetailModal(false);
     });
   };
@@ -67,7 +83,7 @@ export default function ItineraryValidationPanel({ caseId, stageLabel, stageKey,
       const formData = new FormData();
       formData.append("taskId", taskId);
       formData.append("feedback", feedback);
-      await returnItineraryStepAction(formData);
+      await act.returnStep(formData);
       setFeedbackByTask({ ...feedbackByTask, [taskId]: "" });
       setShowDetailModal(false);
     });
@@ -77,7 +93,7 @@ export default function ItineraryValidationPanel({ caseId, stageLabel, stageKey,
     const reason = notApplicableReasonByTask[taskId];
     if (!reason?.trim()) return;
     startTransition(async () => {
-      await markStepNotApplicableAction(taskId, reason);
+      await act.markNotApplicable(taskId, reason);
       setNotApplicableReasonByTask({ ...notApplicableReasonByTask, [taskId]: "" });
       setShowNotApplicableForm(false);
     });

@@ -18,19 +18,26 @@ export interface PendingTaskView {
 
 interface TaskValidationQueueProps {
   pendingTasks: PendingTaskView[];
+  /** Acciones inyectadas (por defecto, las reales). La guía interactiva pasa unas simuladas. */
+  actions?: {
+    validate: (taskId: string) => Promise<unknown>;
+    returnStep: (formData: FormData) => Promise<unknown>;
+  };
 }
 
 // Mismo patrón de tarjeta + modal que SessionValidationQueue: antes solo el Registro de
 // Acompañamiento tenía vista de detalle antes de validar, el resto de hitos del itinerario
 // (Primer Encuentro, Actividades 1-6, etc.) se aprobaban a ciegas desde esta bandeja.
-export default function TaskValidationQueue({ pendingTasks }: TaskValidationQueueProps) {
+export default function TaskValidationQueue({ pendingTasks, actions }: TaskValidationQueueProps) {
+  const validate = actions?.validate ?? validateItineraryStepAction;
+  const returnStep = actions?.returnStep ?? returnItineraryStepAction;
   const [selectedTask, setSelectedTask] = useState<PendingTaskView | null>(null);
   const [feedback, setFeedback] = useState("");
   const [isPending, startTransition] = useTransition();
 
   const handleApprove = (taskId: string) => {
     startTransition(async () => {
-      await validateItineraryStepAction(taskId);
+      await validate(taskId);
       setSelectedTask(null);
     });
   };
@@ -41,7 +48,7 @@ export default function TaskValidationQueue({ pendingTasks }: TaskValidationQueu
       const formData = new FormData();
       formData.append("taskId", taskId);
       formData.append("feedback", feedback);
-      await returnItineraryStepAction(formData);
+      await returnStep(formData);
       setSelectedTask(null);
       setFeedback("");
     });

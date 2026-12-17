@@ -5,6 +5,8 @@
 
 > Esta guía está pensada para personas que no necesariamente tienen experiencia con aplicaciones web o con el programa PER de SENDA. Si estás empezando, no te preocupes: aquí explicamos todo paso a paso, con palabras simples y sin tecnicismos.
 
+> 💡 También puedes **practicar dentro de la app** con la guía interactiva: menú **Guía** (rutas `/guia/per` y `/guia/coordinacion`). Usa casos ficticios y nada de lo que hagas ahí se guarda.
+
 ---
 
 ## Tabla de Contenidos

@@ -164,6 +164,10 @@ interface NativeInstrumentFormProps {
   successMessage?: string;
   /** Borradores en este dispositivo y cola sin conexión (solo para el PER). */
   localDrafts?: boolean;
+  /** Modo práctica de la guía: no lee ni escribe borradores en el dispositivo ni sincroniza nada. */
+  sandbox?: boolean;
+  /** Solo en modo práctica: recibe los valores al pulsar «Guardar borrador» (el estado vive en el simulador). */
+  onDraftSaved?: (fieldValues: Record<string, unknown>) => void;
 }
 
 export default function NativeInstrumentForm({
@@ -178,8 +182,12 @@ export default function NativeInstrumentForm({
   submitLabel = "Enviar a Coordinación",
   submitAction = submitItineraryStepAction,
   successMessage = "Instrumento enviado a coordinación exitosamente",
-  localDrafts = true,
+  localDrafts: localDraftsProp = true,
+  sandbox = false,
+  onDraftSaved,
 }: NativeInstrumentFormProps) {
+  // En la práctica de la guía nada toca el almacenamiento del dispositivo.
+  const localDrafts = localDraftsProp && !sandbox;
   const existing = existingContentJson ? safeParse(existingContentJson) : null;
 
   // Estado del formulario a partir de valores guardados (envío anterior o borrador local).
@@ -277,6 +285,11 @@ export default function NativeInstrumentForm({
   }, [flatValues, domainRows, goalRows, mapDate]);
 
   function handleSaveDraft() {
+    if (sandbox) {
+      onDraftSaved?.(buildFieldValues());
+      setMsg({ type: "success", text: "Borrador guardado (práctica: no se guarda en tu dispositivo)." });
+      return;
+    }
     saveDraft();
     // Sin conexión, además queda en la cola para enviarse al volver (ver "Borradores guardados sin conexión").
     if (!isOnline) {
@@ -596,7 +609,7 @@ export default function NativeInstrumentForm({
           )}
 
           <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border/30">
-            {localDrafts && (
+            {(localDrafts || sandbox) && (
               <button
                 type="button"
                 onClick={handleSaveDraft}

@@ -17,6 +17,12 @@ interface RegistroAcompanamientoFormProps {
   domains: string[];
   goals: GoalOption[];
   nextSessionNumber: number;
+  /** Acción que registra la bitácora (por defecto, la real). La guía pasa una simulada. */
+  logAction?: typeof logSessionAction;
+  /** Modo práctica: sin borradores locales ni cola sin conexión. */
+  sandbox?: boolean;
+  /** Fecha inicial del formulario (AAAA-MM-DD). La guía usa la fecha simulada; por defecto, hoy. */
+  defaultDate?: string;
 }
 
 interface OfflineRecord {
@@ -33,9 +39,9 @@ interface OfflineRecord {
   attendance: string;
 }
 
-function initialFormData(domains: string[], goals: GoalOption[]) {
+function initialFormData(domains: string[], goals: GoalOption[], defaultDate?: string) {
   return {
-    date: new Date().toISOString().split("T")[0],
+    date: defaultDate ?? new Date().toISOString().split("T")[0],
     modality: "PRESENCIAL",
     recoveryDomainId: domains[0] || "",
     iapGoalId: goals[0]?.id || "",
@@ -51,8 +57,11 @@ export default function RegistroAcompanamientoForm({
   domains,
   goals,
   nextSessionNumber,
+  logAction = logSessionAction,
+  sandbox = false,
+  defaultDate,
 }: RegistroAcompanamientoFormProps) {
-  const [formData, setFormData] = useState(initialFormData(domains, goals));
+  const [formData, setFormData] = useState(initialFormData(domains, goals, defaultDate));
   const [isOnline, setIsOnline] = useState(true);
   const [offlineDrafts, setOfflineDrafts] = useState<OfflineRecord[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -68,7 +77,7 @@ export default function RegistroAcompanamientoForm({
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    const stored = localStorage.getItem(storageKey);
+    const stored = sandbox ? null : localStorage.getItem(storageKey);
     if (stored) setOfflineDrafts(JSON.parse(stored));
 
     return () => {
@@ -92,7 +101,7 @@ export default function RegistroAcompanamientoForm({
     const updated = [...offlineDrafts, draft];
     localStorage.setItem(storageKey, JSON.stringify(updated));
     setOfflineDrafts(updated);
-    setFormData(initialFormData(domains, goals));
+    setFormData(initialFormData(domains, goals, defaultDate));
     setMsg({ type: "success", text: "Borrador guardado localmente" });
   }
 
@@ -101,7 +110,7 @@ export default function RegistroAcompanamientoForm({
     setIsSubmitting(true);
     setMsg(null);
 
-    const res = await logSessionAction({
+    const res = await logAction({
       paCaseId: caseId,
       date: formData.date,
       modality: formData.modality,
@@ -117,7 +126,7 @@ export default function RegistroAcompanamientoForm({
     setIsSubmitting(false);
 
     if (res.success) {
-      setFormData(initialFormData(domains, goals));
+      setFormData(initialFormData(domains, goals, defaultDate));
       setMsg({ type: "success", text: "Registro enviado a coordinación exitosamente" });
     } else {
       setMsg({ type: "error", text: res.error || "Error al enviar el registro" });
@@ -319,13 +328,15 @@ export default function RegistroAcompanamientoForm({
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border/30">
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              className="w-full sm:flex-1 py-3 px-4 rounded-xl border border-border hover:bg-secondary/40 font-semibold transition cursor-pointer text-center"
-            >
-              💾 Guardar Borrador Local
-            </button>
+            {!sandbox && (
+              <button
+                type="button"
+                onClick={handleSaveDraft}
+                className="w-full sm:flex-1 py-3 px-4 rounded-xl border border-border hover:bg-secondary/40 font-semibold transition cursor-pointer text-center"
+              >
+                💾 Guardar Borrador Local
+              </button>
+            )}
             <button
               type="submit"
               disabled={!isOnline || isSubmitting}
