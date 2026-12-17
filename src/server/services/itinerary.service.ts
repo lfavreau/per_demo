@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { CLOSED_CASE_MESSAGE, CLOSURE_TASK_NOTE_PREFIX, isCaseClosed } from "@/lib/case-status";
+import { CLOSED_CASE_MESSAGE, CLOSURE_TASK_NOTE_PREFIX, SUSPENDED_CASE_MESSAGE, isCaseClosed } from "@/lib/case-status";
 import { updateTaskStatus } from "@/server/services/tasks.service";
 import { createNotificationWithPush } from "@/server/services/push.service";
 import {
@@ -544,6 +544,7 @@ export async function submitItineraryStep({
     if (task.assignedToUserId !== actorId) throw new Error("La tarea no está asignada al PER autenticado");
     // Caso cerrado: el PER ya no envía ni edita. Lo enviado antes del cierre lo resuelve coordinación.
     if (!allowClosedCase && isCaseClosed(task.paCase?.status)) throw new Error(CLOSED_CASE_MESSAGE);
+    if (task.paCase?.status === "SUSPENDIDA") throw new Error(SUSPENDED_CASE_MESSAGE);
   } else if (byStaff) {
     if (actor.role === "COORDINATOR" && (!actor.regionId || actor.regionId !== task.regionId)) {
       throw new Error("No autorizado para operar tareas de esta región");
@@ -829,6 +830,10 @@ export async function getCurrentGoalsForCase(paCaseId: string) {
 export async function validateItineraryStep(taskId: string, actorId: string, isDemo: boolean, note?: string) {
   const task = await prisma.task.findUnique({ where: { id: taskId } });
   if (!task) throw new Error("Tarea no encontrada");
+  // Solo se valida lo que el PER envió: validar algo pendiente desbloquearía el paso siguiente sin trabajo hecho.
+  if (!["ENVIADA", "EN_REVISION"].includes(task.status)) {
+    throw new Error("Solo se puede validar una actividad enviada por el PER.");
+  }
   const updated = await updateTaskStatus({ taskId, toStatus: "VALIDADA", actorId, isDemo, note });
   if (task.paCaseId) {
     await ensureCurrentStageTasks(task.paCaseId, actorId, isDemo);

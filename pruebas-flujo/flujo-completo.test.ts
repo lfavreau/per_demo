@@ -266,11 +266,11 @@ describe("C. Vinculación", () => {
     expect(await itin.submitItineraryStepAction(t!.id, VALORES.PRIMER_ENCUENTRO_REFLEXION)).toHaveProperty("error");
   });
 
-  test("C06 [sonda] validar una actividad que el PER aún no envió debería rechazarse", async () => {
+  test("C06 validar una actividad que el PER aún no envió se rechaza (corregido)", async () => {
     const t = await tarea(K.eli, "PRIMER_ENCUENTRO_REFLEXION");
     expect(t!.status).toBe("PENDIENTE");
     como(A.coordMet);
-    await redir(itin.validateItineraryStepAction(t!.id));
+    expect(errorDe(await redir(itin.validateItineraryStepAction(t!.id)))).toContain("enviada");
     expect((await prisma.task.findUniqueOrThrow({ where: { id: t!.id } })).status).toBe("PENDIENTE");
   });
 
@@ -507,7 +507,7 @@ describe("F. Retiro voluntario y deserción", () => {
 });
 
 describe("G. Congelar y continuar", () => {
-  test("G01 [sonda] suspender (congelar) un caso en Conexión", async () => {
+  test("G01 suspender (congelar) un caso en Conexión: no entran bitácoras (corregido)", async () => {
     // La app no tiene botón: se usa el servicio directo con la coordinación como actor.
     await transitionCaseStatus(K.beto, "SUSPENDIDA", "pausa por salud", A.coordMet.id, false);
     const c = await caso(K.beto);
@@ -517,7 +517,7 @@ describe("G. Congelar y continuar", () => {
     expect(await bitacora(A.pertres, K.beto)).toHaveProperty("error");
   });
 
-  test("G02 [sonda] continuar el caso suspendido en su misma etapa sin forzar", async () => {
+  test("G02 continuar el caso suspendido en su misma etapa sin forzar (corregido)", async () => {
     let error: string | null = null;
     try {
       await transitionCaseStatus(K.beto, "CONEXION", "retoma", A.coordMet.id, false);

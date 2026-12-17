@@ -62,7 +62,7 @@ hallazgo, no un error de la prueba.
 - C03 Semana fuera de rango en Act. 4 → rechazo.
 - C04 Registros de acompañamiento: enviar, validar, devolver.
 - C05 PER ajeno no registra en el caso.
-- C06 [sonda] Validar una actividad que el PER aún no envió → debería rechazarse.
+- C06 Validar una actividad que el PER aún no envió → debería rechazarse. (corregido)
 - C07 Avanzar a Conexión con faltantes → bloqueo; forzar con motivo → queda auditado.
 - C08 Coordinación marca una actividad como No aplica.
 
@@ -94,8 +94,8 @@ hallazgo, no un error de la prueba.
 - F06 Caso cerrado por deserción: el PER no registra bitácoras (corregido).
 
 ### G. Congelar y continuar
-- G01 [sonda] Suspender caso (SUSPENDIDA, solo servicio: la app no tiene botón).
-- G02 [sonda] Continuar el caso suspendido en su misma etapa sin que lo frene la puerta de avance.
+- G01 Suspender caso (SUSPENDIDA, solo servicio: la app no tiene botón): no entran bitácoras ni actividades (corregido).
+- G02 Continuar el caso suspendido en su misma etapa sin que lo frene la puerta de avance (corregido).
 - G03 Admin congela snapshot de reporte; coordinación no puede.
 
 ### H. Supervisión, alertas, alias y auditoría

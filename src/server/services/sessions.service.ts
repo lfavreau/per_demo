@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { createNotificationWithPush } from "@/server/services/push.service";
 import { ensureCurrentStageTasks } from "@/server/services/itinerary.service";
 import { recordAudit } from "./audit.service";
-import { CLOSED_CASE_MESSAGE, chileDay, isCaseClosed } from "@/lib/case-status";
+import { CLOSED_CASE_MESSAGE, SUSPENDED_CASE_MESSAGE, chileDay, isCaseClosed } from "@/lib/case-status";
 
 export interface CreateSessionLogInput {
   paCaseId: string;
@@ -43,6 +43,9 @@ export async function logSession(input: CreateSessionLogInput, actorId: string, 
         throw new Error(CLOSED_CASE_MESSAGE);
       }
     }
+
+    // Caso suspendido (congelado): no entran bitácoras hasta que coordinación lo retome.
+    if (paCase.status === "SUSPENDIDA") throw new Error(SUSPENDED_CASE_MESSAGE);
 
     if (input.offlineDraftId) {
       const existing = await tx.sessionLog.findFirst({

@@ -545,7 +545,9 @@ export async function transitionCaseStatus(
     // Puertas de avance de etapa: exigen que todos los instrumentos del itinerario de la etapa
     // ACTUAL (la que se está por dejar) estén VALIDADA/NO_APLICA. Bloqueo blando: se puede
     // forzar con motivo obligatorio, queda auditado.
-    if (["CONEXION", "FINALIZACION", "EGRESO"].includes(toStatus)) {
+    // Retomar un caso suspendido en la misma etapa en que se congeló no es un avance: no pasa por la puerta.
+    const resumingSameStage = paCase.status === "SUSPENDIDA" && toStatus === paCase.stage;
+    if (!resumingSameStage && ["CONEXION", "FINALIZACION", "EGRESO"].includes(toStatus)) {
       const gate = await assertStageAdvanceAllowed(caseId, isDemo);
       if (!gate.satisfied) {
         if (!forceAdvance) {

@@ -12,6 +12,9 @@ export function isCaseClosed(status: string | null | undefined): boolean {
 
 export const CLOSED_CASE_MESSAGE = "El caso está cerrado: no admite nuevos registros.";
 
+export const SUSPENDED_CASE_MESSAGE =
+  "El caso está suspendido: no admite nuevos registros hasta que coordinación lo retome.";
+
 export const CLOSED_CASE_TRANSITION_MESSAGE =
   "El caso está cerrado y no puede volver a una etapa activa. Si la persona retoma, regístrala como un nuevo ingreso y vincúlala a este caso.";
 
