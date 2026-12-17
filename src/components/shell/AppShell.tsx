@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { logoutAction } from "@/app/actions/auth";
 import { 
@@ -397,6 +398,16 @@ export default function AppShell({ children, user }: AppShellProps) {
                   </p>
                 </div>
               </div>
+              {isPerRole && (
+                <Link
+                  href="/guia/per"
+                  title="Guía de uso"
+                  className="hidden md:flex py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 text-xs font-bold transition items-center gap-1.5 border border-slate-200"
+                >
+                  <span>📖</span>
+                  <span>Guía</span>
+                </Link>
+              )}
               <button
                 onClick={handleLogout}
                 title="Cerrar Sesión"
