@@ -416,6 +416,22 @@ export async function reassignCase(
       data: { perId: newPerId, coordinatorId: newPer.coordinatorId || actorId },
     });
 
+    // Las actividades del caso siguen al caso: si quedaran a nombre del PER anterior, el PER nuevo no
+    // podría enviarlas ni corregirlas (y el anterior sí). Se traspasan todas, también las validadas, para
+    // que una corrección pedida después le llegue al PER actual. El historial (TaskEvent) conserva quién
+    // hizo cada cosa. Las observaciones pendientes de esas actividades también pasan al PER nuevo.
+    const movedTasks = await tx.task.updateMany({
+      where: { paCaseId: caseId, assignedToUserId: previousPer.userId },
+      data: { assignedToUserId: newPer.userId },
+    });
+    const caseTaskIds = (await tx.task.findMany({ where: { paCaseId: caseId }, select: { id: true } })).map((t) => t.id);
+    if (caseTaskIds.length) {
+      await tx.feedback.updateMany({
+        where: { taskId: { in: caseTaskIds }, perId: previousPer.userId, status: { not: "RESUELTA" } },
+        data: { perId: newPer.userId },
+      });
+    }
+
     await recordAudit(tx, {
       userId: actorId,
       role: actor.role,
@@ -423,7 +439,7 @@ export async function reassignCase(
       entityType: "PACase",
       entityId: caseId,
       previousValue: `${previousPer.user.name} (${previousPer.id})`,
-      newValue: `${newPer.user.name} (${newPer.id})`,
+      newValue: `${newPer.user.name} (${newPer.id}) · ${movedTasks.count} actividades traspasadas`,
       reason,
       isDemo,
     });
@@ -509,7 +525,9 @@ export async function transitionCaseStatus(
     if (!paCase) throw new Error("Caso no encontrado");
     if (paCase.isDemo !== isDemo) throw new Error("El caso no pertenece al modo de trabajo actual");
     const actor = await tx.user.findUnique({ where: { id: actorId } });
-    if (!actor || (actor.role !== "ADMIN" && actor.regionId !== paCase.regionId)) {
+    // Cambiar la etapa o cerrar un caso (incluido el egreso forzado) es decisión de quien tiene rango:
+    // coordinación de la región del caso o administración. Nunca el PER.
+    if (!actor || !(actor.role === "ADMIN" || (actor.role === "COORDINATOR" && actor.regionId === paCase.regionId))) {
       throw new Error("No autorizado para operar casos de esta región");
     }
 
@@ -626,7 +644,7 @@ export async function transitionCaseStatus(
       
       await recordAudit(tx, {
         userId: actorId,
-        role: "COORDINATOR",
+        role: actor.role,
         action: "CASE_WITHDRAWAL_NOTIFICATION",
         entityType: "PACase",
         entityId: caseId,
@@ -637,7 +655,7 @@ export async function transitionCaseStatus(
 
     await recordAudit(tx, {
       userId: actorId,
-      role: "COORDINATOR",
+      role: actor.role,
       action: "TRANSITION_STATUS",
       entityType: "PACase",
       entityId: caseId,

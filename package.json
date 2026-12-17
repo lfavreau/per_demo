@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx tests/setup/prepare-db.ts && vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "probar:flujo": "vitest run --config vitest.flujo.config.mts --reporter=verbose --reporter=json --outputFile.json=pruebas-flujo/resultado.json"
   },
   "dependencies": {
     "@libsql/client": "^0.17.4",

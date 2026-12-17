@@ -58,3 +58,7 @@ next-env.d.ts
 
 # Respaldos de bases (contienen datos reales de personas)
 respaldos/
+
+# Salidas generadas por npm run probar:flujo y la batería sobre la base de pruebas
+/pruebas-flujo/resultado.json
+/pruebas-flujo/*.log

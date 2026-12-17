@@ -227,6 +227,28 @@ describe("cases.service — reassignCase", () => {
     expect(moved.perId).toBe(perB.id);
   });
 
+  it("CASE-17b: reasignar traspasa las actividades y sus observaciones abiertas al PER nuevo", async () => {
+    const region = testRegion();
+    const coord = await createCoordinator(region);
+    const { user: userA, profile: perA } = await createPer(region);
+    const { user: userB, profile: perB } = await createPer(region);
+    const candidate = await createCandidate(region);
+    const paCase = await createCaseFromCandidate(candidate.id, perA.id, "motivo", "NUEVO", coord.id, true);
+
+    const task = await prisma.task.findFirstOrThrow({ where: { paCaseId: paCase.id } });
+    expect(task.assignedToUserId).toBe(userA.id);
+    await prisma.feedback.create({
+      data: { coordinatorId: coord.id, perId: userA.id, entityType: "Task", entityId: task.id, text: "x", requiresCorrection: true, taskId: task.id },
+    });
+
+    await reassignCase(paCase.id, perB.id, "motivo", coord.id, true);
+
+    const moved = await prisma.task.findMany({ where: { paCaseId: paCase.id } });
+    expect(moved.every((t) => t.assignedToUserId === userB.id)).toBe(true);
+    const fb = await prisma.feedback.findFirstOrThrow({ where: { taskId: task.id } });
+    expect(fb.perId).toBe(userB.id);
+  });
+
   it("reasignar sin motivo está prohibido (con REQUIRE_TEXT_FIELDS activo)", async () => {
     textRules.require = true;
     const region = testRegion();
@@ -267,6 +289,17 @@ describe("cases.service — transitionCaseStatus (puerta de avance de etapa)", (
     await expect(
       transitionCaseStatus(paCase.id, "CONEXION", "avance normal", coord.id, true)
     ).rejects.toThrow(/Bloqueo de avance de etapa/);
+  });
+
+  it("CASE-10b: un PER no puede cambiar la etapa ni forzar el egreso, aunque sea de su región y su caso", async () => {
+    const region = testRegion();
+    const coord = await createCoordinator(region);
+    const { user: perUser, profile: per } = await createPer(region);
+    const candidate = await createCandidate(region);
+    const paCase = await createCaseFromCandidate(candidate.id, per.id, "motivo", "NUEVO", coord.id, true);
+
+    await expect(transitionCaseStatus(paCase.id, "EGRESO", "x", perUser.id, true, true)).rejects.toThrow(/No autorizado/);
+    expect((await prisma.pACase.findUniqueOrThrow({ where: { id: paCase.id } })).status).toBe("VINCULACION");
   });
 
   it("CASE-11: con REQUIRE_TEXT_FIELDS activo, forzar sin motivo está prohibido; con motivo queda auditado", async () => {
